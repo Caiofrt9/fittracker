@@ -182,13 +182,22 @@
     for (let i = 0; i < 7; i++) {
       const d = new Date(d0); d.setDate(d0.getDate() + i); const s = iso(d); const ts = treinosDoDia(s);
       if (ts.length) feitos++;
-      const el = document.createElement("div");
-      el.className = "wd" + (ts.length ? " " + (ts.find((t) => t.tipo === "mt") ? "mt" : ts[0].tipo) : faltou(s) ? " faltou" : "") + (s === hoje() ? " hoje" : "");
+      const el = document.createElement("button"); el.type = "button";
+      el.className = "wd" + (ts.length ? " " + (ts.find((t) => t.tipo === "mt") ? "mt" : ts[0].tipo) : faltou(s) ? " faltou" : "") + (s === hoje() ? " hoje" : "") + (s > hoje() ? " futuro" : "");
       el.innerHTML = "<span>" + DOW[i] + "</span><i>" + d.getDate() + "</i>";
-      el.title = ts.length ? ts.map((t) => NOME[t.tipo]).join(" + ") : "";
+      el.setAttribute("aria-label", fmtDLong(s) + (ts.length ? ": " + ts.map((t) => NOME[t.tipo]).join(" + ") : faltou(s) ? ": sem treino" : ""));
+      if (s <= hoje()) el.onclick = () => abrirMarcar(s);
       w.appendChild(el);
     }
     $("hSemana").textContent = feitos + (feitos === 1 ? " dia treinado" : " dias treinados");
+
+    // dias dos últimos 7 sem registro
+    const pend = [];
+    for (let k = 7; k >= 1; k--) { const d = new Date(); d.setDate(d.getDate() - k); const s = iso(d); if (faltou(s) && PLAN[d.getDay()]) pend.push(s); }
+    $("hPend").hidden = !pend.length;
+    $("hPendN").textContent = pend.length + (pend.length === 1 ? " dia" : " dias");
+    const pd = $("hPendDias"); pd.textContent = "";
+    pend.forEach((s) => { const b = document.createElement("button"); b.type = "button"; b.textContent = DOW[parse(s).getDay()] + " " + fmtD(s); b.onclick = () => abrirMarcar(s); pd.appendChild(b); });
 
     // hoje
     const plan = PLAN[new Date().getDay()], ts = treinosDoDia(hoje());
@@ -377,7 +386,7 @@
       h += '<div class="treino"><div class="row-between"><span class="chip ' + t.tipo + '">' + NOME[t.tipo] + '</span><span class="btns"><button type="button" class="link" data-ed="' + t.id + '">editar</button><button type="button" class="link danger" data-del="' + t.id + '">apagar</button></span></div>' +
         (t.nota ? '<p class="small muted">' + esc(t.nota) + "</p>" : "") + (t.series.length ? "<ul>" + resumoSeries(t) + "</ul>" : "") + "</div>";
     });
-    if (s <= hoje()) h += '<button type="button" class="ghost" id="cNovo">Registrar treino neste dia</button>';
+    if (s <= hoje()) h += '<button type="button" class="ghost" id="cNovo">Marcar treino neste dia</button>';
     box.innerHTML = h;
     box.querySelectorAll("[data-ed]").forEach((b) => (b.onclick = () => { const t = treinos.find((x) => x.id === b.dataset.ed); openDraft(t.data, t.tipo); go("tabTreino"); }));
     box.querySelectorAll("[data-del]").forEach((b) => (b.onclick = async () => {
@@ -385,7 +394,7 @@
       const r = await sb.from("treinos").delete().eq("id", b.dataset.del);
       if (r.error) toast("Não apagou: " + r.error.message); else { toast("Treino apagado."); loadAll(); }
     }));
-    const n = $("cNovo"); if (n) n.onclick = () => { draft = { id: null, data: s, tipo: PLAN[parse(s).getDay()] || "mu", nota: "", exs: [] }; renderDraft(); go("tabTreino"); };
+    const n = $("cNovo"); if (n) n.onclick = () => abrirMarcar(s);
   }
 
   // ---------- EVOLUÇÃO ----------
@@ -671,6 +680,7 @@
     if (!sessao) return;
     $("sNome").textContent = sessao.nome;
     $("sNota").value = sessao.nota || "";
+    $("sData").value = sessao.data; $("sData").max = hoje();
     chips("sChips", (n) => { sessao.exs.push(novoEx(n)); salvarSessao(); renderSessao(); });
     const box = $("sExs"); box.textContent = "";
     if (!sessao.exs.length) box.innerHTML = '<p class="empty">Adicione o primeiro exercício abaixo.</p>';
@@ -733,6 +743,7 @@
     $("sVolume").textContent = vol ? fmtKg(vol).replace(",0", "") + " kg de carga extra" : "";
   }
   $("sNota").addEventListener("input", () => { if (sessao) { sessao.nota = $("sNota").value; salvarSessao(); } });
+  $("sData").addEventListener("change", () => { const v = $("sData").value; if (sessao && v && v <= hoje()) { sessao.data = v; salvarSessao(); } else if (sessao) $("sData").value = sessao.data; });
   $("sNovoGo").addEventListener("click", () => { const n = $("sNovo").value.trim(); if (!n) return; sessao.exs.push(novoEx(n)); $("sNovo").value = ""; salvarSessao(); renderSessao(); });
 
   $("sDescartar").addEventListener("click", () => {
@@ -834,6 +845,75 @@
     else if (s) store.set(null);
     try { const d = JSON.parse(localStorage.getItem("ft_desc") || "null"); if (sessao && d && d.fim > Date.now()) { descanso = d; $("restBar").hidden = false; document.body.classList.add("resting"); } } catch (e) {}
   })();
+
+
+  // =====================================================================
+  // MARCAR TREINO EM QUALQUER DIA (janela rápida)
+  // =====================================================================
+  const GRUPOS = ["Costas", "Peito", "Perna", "Ombro", "Braço", "Corpo todo", "Cardio"];
+  let mk = null;
+  function abrirMarcar(s) {
+    if (!s || s > hoje()) return;
+    const plan = PLAN[parse(s).getDay()];
+    const ja = treinosDoDia(s);
+    mk = { data: s, tipo: ja.length ? null : plan || null, grupo: null };
+    $("mkTitulo").textContent = s === hoje() ? "Treino de hoje" : fmtDLong(s).replace(/^./, (c) => c.toUpperCase());
+    $("mkSub").textContent = ja.length ? "Já marcado neste dia. Pode adicionar outro treino:" : plan ? "Previsto: " + NOME[plan] + "." : "Domingo, dia de descanso. Se treinou, marque aqui.";
+    $("mkNota").value = "";
+    const f = $("mkFeitos"); f.textContent = "";
+    ja.forEach((t) => {
+      const row = document.createElement("div"); row.className = "mk-feito";
+      row.innerHTML = '<span><span class="chip ' + t.tipo + '">' + NOME[t.tipo] + "</span>" + (t.nota ? ' <span class="small muted">' + esc(t.nota) + "</span>" : "") + "</span>" +
+        '<span class="btns"><button type="button" class="link" data-ed="1">editar</button><button type="button" class="link danger" data-del="1">apagar</button></span>';
+      row.querySelector("[data-ed]").onclick = () => { fecharMarcar(); openDraft(t.data, t.tipo); go("tabTreino"); };
+      const del = row.querySelector("[data-del]");
+      del.onclick = async () => {
+        if (del.dataset.c !== "1") { del.dataset.c = "1"; del.textContent = "confirmar?"; setTimeout(() => { del.dataset.c = ""; del.textContent = "apagar"; }, 3000); return; }
+        const r = await sb.from("treinos").delete().eq("id", t.id);
+        if (r.error) { toast("Não apagou: " + r.error.message); return; }
+        toast("Treino apagado."); await loadAll(); abrirMarcar(s);
+      };
+      f.appendChild(row);
+    });
+    const g = $("mkGrupos"); g.textContent = "";
+    GRUPOS.forEach((n) => { const b = document.createElement("button"); b.type = "button"; b.textContent = n; b.setAttribute("aria-pressed", "false");
+      b.onclick = () => { mk.grupo = mk.grupo === n ? null : n; g.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", x.textContent === mk.grupo ? "true" : "false")); }; g.appendChild(b); });
+    pintarTipo();
+    $("mkBg").hidden = false; $("mk").hidden = false;
+  }
+  function pintarTipo() {
+    document.querySelectorAll("#mkTipos button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.t === mk.tipo ? "true" : "false"));
+    $("mkGrupoBox").hidden = mk.tipo !== "mu";
+    $("mkSalvar").disabled = !mk.tipo;
+    $("mkSalvar").textContent = mk.tipo ? "Salvar" : "Escolha acima";
+  }
+  function fecharMarcar() { $("mkBg").hidden = true; $("mk").hidden = true; mk = null; }
+  document.querySelectorAll("#mkTipos button").forEach((b) => b.addEventListener("click", () => { mk.tipo = b.dataset.t; pintarTipo(); }));
+  $("mkFechar").addEventListener("click", fecharMarcar);
+  $("mkBg").addEventListener("click", fecharMarcar);
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && mk) fecharMarcar(); });
+  $("mkDetalhar").addEventListener("click", () => {
+    const s = mk.data, tipo = mk.tipo || "mu", nota = [mk.grupo, $("mkNota").value.trim()].filter(Boolean).join(" — ");
+    fecharMarcar();
+    const ex = treinosDoDia(s).find((t) => t.tipo === tipo);
+    if (ex) openDraft(s, tipo); else { draft = { id: null, data: s, tipo, nota, exs: [] }; renderDraft(); }
+    go("tabTreino");
+  });
+  $("mkSalvar").addEventListener("click", async () => {
+    if (!mk || !mk.tipo) return;
+    const s = mk.data, tipo = mk.tipo;
+    const nota = [tipo === "mu" ? mk.grupo : null, $("mkNota").value.trim()].filter(Boolean).join(" — ") || null;
+    const b = $("mkSalvar"); b.disabled = true;
+    const ex = treinosDoDia(s).find((t) => t.tipo === tipo);
+    const r = ex
+      ? await sb.from("treinos").update({ nota: [ex.nota, nota].filter(Boolean).join(" · ") || null }).eq("id", ex.id)
+      : await sb.from("treinos").insert({ user_id: user.id, data: s, tipo, nota });
+    b.disabled = false;
+    if (r.error) { toast("Não salvou: " + r.error.message); return; }
+    fecharMarcar();
+    toast("Treino marcado em " + fmtD(s) + ": " + NOME[tipo] + (nota ? " (" + nota + ")" : "") + ".");
+    loadAll();
+  });
 
   document.addEventListener("visibilitychange", () => { if (!document.hidden && user) loadAll(); });
 })();

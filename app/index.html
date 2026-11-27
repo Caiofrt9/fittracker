@@ -70,6 +70,12 @@
         <div class="card">
           <div class="row-between"><h2>Esta semana</h2><span class="small muted" id="hSemana"></span></div>
           <div class="week" id="hWeek"></div>
+          <p class="small muted">Toque num dia para marcar ou ver o treino.</p>
+        </div>
+        <div class="card pend" id="hPend" hidden>
+          <div class="row-between"><h2>Esqueceu de marcar?</h2><span class="small muted" id="hPendN"></span></div>
+          <p class="small muted">Dias dos últimos 7 sem treino registrado. Toque para marcar.</p>
+          <div class="chips" id="hPendDias"></div>
         </div>
         <div class="card today">
           <span class="lbl">Hoje</span>
@@ -116,6 +122,7 @@
           <div class="card sess-top">
             <div class="row-between"><h2 id="sNome">Treino</h2><b class="num big-time" id="sTempo">0:00</b></div>
             <div class="row-between small muted num"><span id="sResumo">0 séries feitas</span><span id="sVolume"></span></div>
+            <label class="row-inline sdia"><span class="lbl">Dia do treino</span><input type="date" id="sData"></label>
             <input id="sNota" type="text" maxlength="200" placeholder="Como está o treino? (opcional)">
           </div>
           <div id="sExs" class="exs"></div>
@@ -238,6 +245,28 @@
     </div>
   </div>
   <button type="button" class="sessbanner" id="sessBanner" hidden>Treino em andamento · <b class="num" id="sessBannerT">0:00</b> · voltar</button>
+  <div class="sheet-bg" id="mkBg" hidden></div>
+  <div class="sheet" id="mk" role="dialog" aria-modal="true" aria-labelledby="mkTitulo" hidden>
+    <div class="sheet-grip"></div>
+    <div class="row-between"><h2 id="mkTitulo">Marcar treino</h2><button type="button" class="link" id="mkFechar">Fechar</button></div>
+    <p class="small muted" id="mkSub"></p>
+    <div id="mkFeitos" class="mk-feitos"></div>
+    <span class="lbl">O que você treinou?</span>
+    <div class="mk-tipos" id="mkTipos">
+      <button type="button" data-t="mt"><i class="sw gold"></i>Muay thai</button>
+      <button type="button" data-t="mu"><i class="sw blue"></i>Musculação</button>
+      <button type="button" data-t="ou"><i class="sw gray"></i>Outro</button>
+    </div>
+    <div id="mkGrupoBox" hidden>
+      <span class="lbl">Grupo muscular</span>
+      <div class="chips mk-grupos" id="mkGrupos"></div>
+    </div>
+    <input type="text" id="mkNota" maxlength="200" placeholder="Observação (opcional)">
+    <div class="btns">
+      <button type="button" class="ghost" id="mkDetalhar">Anotar séries e cargas</button>
+      <button type="button" class="go grow" id="mkSalvar" disabled>Marcar treino</button>
+    </div>
+  </div>
   <div class="toast" id="toast" role="status" hidden></div>
 
   <script src="config.js"></script>
