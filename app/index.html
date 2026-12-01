@@ -4,8 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>FitTracker</title>
-<meta name="theme-color" content="#eef1f6" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#07090d" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#000000">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -14,7 +13,7 @@
 <link rel="icon" href="icons/icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Figtree:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700;800&family=Figtree:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -50,6 +49,7 @@
   <div id="vApp" hidden>
     <header class="top">
       <h1 id="title">Início</h1>
+      <div class="wordmark" aria-hidden="true">FIT<b>TRACKER</b></div>
       <span class="muted small" id="topNote"></span>
     </header>
 
@@ -229,12 +229,19 @@
     </main>
 
     <nav class="tabs" id="tabs">
-      <button type="button" data-tab="tabHome" aria-current="page"><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Início</button>
-      <button type="button" data-tab="tabTreino"><svg viewBox="0 0 24 24"><path d="M2 10h3v4H2zM19 10h3v4h-3zM5 7h3v10H5zM16 7h3v10h-3zM8 11h8v2H8z"/></svg>Treinar</button>
-      <button type="button" data-tab="tabCal"><svg viewBox="0 0 24 24"><path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4" fill="none" stroke-width="2"/></svg>Calendário</button>
-      <button type="button" data-tab="tabEvo"><svg viewBox="0 0 24 24"><path d="M3 19l6-7 4 4 8-10" fill="none" stroke-width="2.4"/></svg>Evolução</button>
-      <button type="button" data-tab="tabAj"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2" fill="none" stroke-width="2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2" fill="none" stroke-width="2"/></svg>Ajustes</button>
+      <button type="button" data-tab="tabHome" aria-current="page"><svg viewBox="0 0 24 24"><path d="M4 10.5 12 4l8 6.5V20h-5v-5.5H9V20H4z" fill="none" stroke-width="2" stroke-linejoin="round"/></svg>Início</button>
+      <button type="button" data-tab="tabCal"><svg viewBox="0 0 24 24"><rect x="4" y="5.5" width="16" height="14.5" rx="3" fill="none" stroke-width="2"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4" fill="none" stroke-width="2" stroke-linecap="round"/></svg>Calendário</button>
+      <button type="button" class="fab" id="fab" aria-label="Novo registro" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" fill="none" stroke-width="2.6" stroke-linecap="round"/></svg></button>
+      <button type="button" data-tab="tabEvo"><svg viewBox="0 0 24 24"><path d="M3 12h4l3-7 4 14 3-7h4" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Evolução</button>
+      <button type="button" data-tab="tabTreino"><svg viewBox="0 0 24 24"><path d="M6.5 7v10M17.5 7v10M3.5 9.5v5M20.5 9.5v5M6.5 12h11" fill="none" stroke-width="2.2" stroke-linecap="round"/></svg>Treinar</button>
     </nav>
+    <div class="fab-bg" id="fabBg" hidden></div>
+    <div class="fab-menu" id="fabMenu" hidden>
+      <button type="button" class="fm primary" id="fmMarcar"><span class="fm-ic"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span>Marcar treino de hoje</span><i>›</i></button>
+      <button type="button" class="fm" id="fmRotina"><span class="fm-ic"><svg viewBox="0 0 24 24"><path d="M4 5.5h6.5a2 2 0 0 1 2 2V19a2 2 0 0 0-2-2H4zM20 5.5h-6.5a2 2 0 0 0-2 2V19a2 2 0 0 1 2-2H20z" fill="none" stroke-width="1.9" stroke-linejoin="round"/></svg></span><span>Iniciar rotina</span><i>›</i></button>
+      <button type="button" class="fm" id="fmPeso"><span class="fm-ic"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4" fill="none" stroke-width="1.9"/><path d="M9 10a3 3 0 0 1 6 0M12 10l1.5-1.5" fill="none" stroke-width="1.9" stroke-linecap="round"/></svg></span><span>Registrar peso</span><i>›</i></button>
+      <button type="button" class="fm" id="fmAjustes"><span class="fm-ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" fill="none" stroke-width="1.9"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8" fill="none" stroke-width="1.9" stroke-linecap="round"/></svg></span><span>Ajustes e meta</span><i>›</i></button>
+    </div>
   </div>
 
   <div class="restbar" id="restBar" hidden>

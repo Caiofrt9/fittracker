@@ -145,7 +145,19 @@
     if (t === "tabTreino") treinoModo(draft ? "manual" : null);
     window.scrollTo(0, 0);
   }
-  document.querySelectorAll("#tabs button").forEach((b) => b.addEventListener("click", () => { if (b.dataset.tab === "tabTreino") draft = null; go(b.dataset.tab); }));
+  document.querySelectorAll("#tabs button[data-tab]").forEach((b) => b.addEventListener("click", () => { if (b.dataset.tab === "tabTreino") draft = null; go(b.dataset.tab); }));
+
+  // ---------- botão + (menu de ações) ----------
+  function fabMenu(abrir) {
+    $("fabMenu").hidden = !abrir; $("fabBg").hidden = !abrir;
+    $("fab").setAttribute("aria-expanded", abrir ? "true" : "false"); $("fab").classList.toggle("on", abrir);
+  }
+  $("fab").addEventListener("click", () => fabMenu($("fabMenu").hidden));
+  $("fabBg").addEventListener("click", () => fabMenu(false));
+  $("fmMarcar").addEventListener("click", () => { fabMenu(false); abrirMarcar(hoje()); });
+  $("fmRotina").addEventListener("click", () => { fabMenu(false); draft = null; go("tabTreino"); });
+  $("fmPeso").addEventListener("click", () => { fabMenu(false); setEvoMode("peso"); go("tabEvo"); setTimeout(() => $("pKg").focus(), 50); });
+  $("fmAjustes").addEventListener("click", () => { fabMenu(false); go("tabAj"); });
 
   function renderAll() { renderHome(); renderCal(); renderPeso(); renderExEvo(); renderHub(); $("mKg").value = fmtKg(metaKg); }
 
@@ -184,7 +196,7 @@
       if (ts.length) feitos++;
       const el = document.createElement("button"); el.type = "button";
       el.className = "wd" + (ts.length ? " " + (ts.find((t) => t.tipo === "mt") ? "mt" : ts[0].tipo) : faltou(s) ? " faltou" : "") + (s === hoje() ? " hoje" : "") + (s > hoje() ? " futuro" : "");
-      el.innerHTML = "<span>" + DOW[i] + "</span><i>" + d.getDate() + "</i>";
+      el.innerHTML = "<i><em>" + d.getDate() + "</em></i><span>" + DOW[i] + "</span>";
       el.setAttribute("aria-label", fmtDLong(s) + (ts.length ? ": " + ts.map((t) => NOME[t.tipo]).join(" + ") : faltou(s) ? ": sem treino" : ""));
       if (s <= hoje()) el.onclick = () => abrirMarcar(s);
       w.appendChild(el);
