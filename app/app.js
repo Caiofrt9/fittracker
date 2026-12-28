@@ -30,11 +30,11 @@
   let pesos = [], treinos = [], metaKg = 80;
   let calView = new Date(); calView.setDate(1);
   let calSel = hoje();
-  let draft = null;
+  let draft = null, mk = null;
   let authMode = "in";
   let exSel = null;
   let jogo = null, carregou = false; // carregou: os dados reais já chegaram ao menos uma vez
-  let rotinas = [], bancoNovo = true, sessao = null, rotEdit = null, descanso = null;
+  let rotinas = [], sessao = null, rotEdit = null, descanso = null;
 
   // ---------- início ----------
   const cfg = window.CANTO_CONFIG || {};
@@ -48,7 +48,12 @@
   }
   sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey, { auth: { persistSession: true, autoRefreshToken: true } });
 
-  if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+  if ("serviceWorker" in navigator) {
+    const tinha = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.register("sw.js").catch(() => {});
+    // chegou versão nova: recarrega sozinho, menos se houver algo sendo preenchido
+    navigator.serviceWorker.addEventListener("controllerchange", () => { if (tinha && !draft && !rotEdit && !mk && !$("pKg").value && $("fest").hidden) location.reload(); });
+  }
 
   sb.auth.getSession().then(({ data }) => onSession(data.session));
   sb.auth.onAuthStateChange((_e, session) => onSession(session));
@@ -59,7 +64,7 @@
     user = u;
     $("vAuth").hidden = !!user;
     $("vApp").hidden = !user;
-    if (user) { $("ajEmail").textContent = user.email; loadAll(); }
+    if (user) { $("ajEmail").textContent = user.email; abrirGuardado(); loadAll(); }
   }
 
   // ---------- login ----------
@@ -95,10 +100,14 @@
     }
     $("aGo").disabled = false;
   });
-  $("ajSair").addEventListener("click", async () => { await sb.auth.signOut(); user = null; $("vApp").hidden = true; $("vAuth").hidden = false; });
+  $("ajSair").addEventListener("click", async () => { await sb.auth.signOut(); try { localStorage.removeItem("ft_dados"); } catch (e) {} user = null; carregou = false; $("vApp").hidden = true; $("vAuth").hidden = false; });
 
   // ---------- dados ----------
-  async function loadAll() {
+  // Cópia dos últimos dados no aparelho: a tela abre na hora, enquanto os atuais chegam
+  function abrirGuardado() {
+    try { const g = JSON.parse(localStorage.getItem("ft_dados") || "null"); if (!g || g.uid !== user.id) return; ({ pesos, treinos, rotinas, metaKg } = g); renderAll(); } catch (e) {}
+  }
+  async function loadAll(quieto) {
     $("topNote").textContent = "carregando…";
     try {
       let [p, t, c, r] = await Promise.all([
@@ -107,18 +116,17 @@
         sb.from("config").select("meta_kg").maybeSingle(),
         sb.from("rotinas").select("id,nome,exercicios,ordem,criado_em").order("ordem").order("criado_em")
       ]);
-      // Banco ainda sem a atualização de rotinas: carrega do jeito antigo
-      bancoNovo = !t.error && !r.error;
-      if (t.error) t = await sb.from("treinos").select("id,data,tipo,nota,series(id,exercicio,ordem,serie,reps,segundos,carga_kg)").order("data");
-      rotinas = r.error ? [] : (r.data || []);
+      if (r.error) throw r.error;
+      rotinas = r.data || [];
       if (p.error) throw p.error; if (t.error) throw t.error;
       pesos = (p.data || []).map((r) => ({ ...r, kg: Number(r.kg) }));
       treinos = (t.data || []).map((r) => ({ ...r, series: (r.series || []).sort((a, b) => a.ordem - b.ordem || a.serie - b.serie) }));
       if (c.data && c.data.meta_kg != null) metaKg = Number(c.data.meta_kg);
       $("topNote").textContent = ""; carregou = true;
+      try { localStorage.setItem("ft_dados", JSON.stringify({ uid: user.id, pesos, treinos, rotinas, metaKg })); } catch (e) {}
     } catch (err) {
       $("topNote").textContent = "sem conexão";
-      toast("Não consegui carregar seus dados. Confira a internet.");
+      if (!quieto) toast("Não consegui carregar seus dados. Confira a internet.");
     }
     renderAll();
   }
@@ -130,7 +138,7 @@
   function treinosDoDia(s) { return treinos.filter((t) => t.data === s); }
   // Antes do dia de início (config.js) nenhum dia conta como falta
   const antesDoInicio = (s) => !!cfg.jogoInicio && s < cfg.jogoInicio;
-  function faltou(s) { const ini = inicioData(); return !!ini && s >= ini && !antesDoInicio(s) && s < hoje() && !treinosDoDia(s).length; }
+  function faltou(s) { const ini = inicioData(); return !!ini && s >= ini && !antesDoInicio(s) && s < hoje() && !!PLAN[parse(s).getDay()] && !treinosDoDia(s).length; }
   function melhorReps(nome) {
     let best = null;
     treinos.forEach((t) => t.series.forEach((s) => { if (s.exercicio === nome && s.reps != null && s.tipo_serie !== "A" && (!best || s.reps > best.v)) best = { v: s.reps, data: t.data }; }));
@@ -158,8 +166,7 @@
   $("fab").addEventListener("click", () => fabMenu($("fabMenu").hidden));
   $("fabBg").addEventListener("click", () => fabMenu(false));
   $("fmMarcar").addEventListener("click", () => { fabMenu(false); abrirMarcar(hoje()); });
-  $("fmRotina").addEventListener("click", () => { fabMenu(false); draft = null; go("tabTreino"); });
-  $("fmPeso").addEventListener("click", () => { fabMenu(false); setEvoMode("peso"); go("tabEvo"); setTimeout(() => $("pKg").focus(), 50); });
+  $("fmPeso").addEventListener("click", () => { fabMenu(false); irPesar(); });
   $("fmAjustes").addEventListener("click", () => { fabMenu(false); go("tabAj"); });
 
   function renderAll() { calcularJogo(); renderHome(); renderJogo(); renderCal(); renderPeso(); renderExEvo(); renderHub(); $("mKg").value = fmtKg(metaKg); }
@@ -227,7 +234,7 @@
   }
   $("jCard").addEventListener("click", () => go("tabJogo"));
   function irMissao(id) {
-    if (id === "pesar") { $("hPesar").click(); return; }
+    if (id === "pesar") { irPesar(); return; }
     if (id === "treinar") { abrirMarcar(hoje()); return; }
     if (id === "nota") { if (treinosDoDia(hoje()).length) { openDraft(hoje()); go("tabTreino"); $("tNota").focus(); } else { abrirMarcar(hoje()); $("mkNota").focus(); } return; }
     if (id === "descanso") { toast("Essa conta sozinha: 4 dias treinados de domingo a sábado."); return; }
@@ -298,22 +305,10 @@
       $("hFill").style.width = pct + "%";
       $("hMetaTxt").textContent = a.kg <= metaKg ? "Meta alcançada!" : "faltam " + fmtKg(a.kg - metaKg) + " kg · " + Math.round(pct) + "%";
       $("hIni").textContent = fmtKg(i.kg) + " kg";
-      $("hPeso").textContent = fmtKg(a.kg); $("hPesoD").textContent = "kg em " + fmtD(a.data);
-      $("hPerdido").textContent = (dif < 0 ? "+" : "") + fmtKg(Math.abs(dif));
-      $("hPerdido").className = "num" + (dif > 0 ? " good" : "");
-      $("hPerdidoD").textContent = dif < 0 ? "kg acima do início" : "kg desde " + fmtD(i.data);
+      $("hPeso").textContent = fmtKg(a.kg) + " kg"; $("hPesoD").textContent = "em " + fmtD(a.data) + (dif ? " · " + (dif > 0 ? "−" : "+") + fmtKg(Math.abs(dif)) + " kg desde o início" : "");
     } else {
-      $("hMetaTxt").textContent = "registre uma pesagem"; $("hIni").textContent = "";
+      $("hMetaTxt").textContent = ""; $("hIni").textContent = ""; $("hPeso").textContent = "Sem pesagem"; $("hPesoD").textContent = "";
     }
-    const ym = hoje().slice(0, 7), now = new Date(), ini = inicioData();
-    const doMes = treinos.filter((t) => t.data.startsWith(ym));
-    let prev = 0;
-    for (let d = 1; d <= now.getDate(); d++) { const s = ym + "-" + pad(d); if (PLAN[new Date(now.getFullYear(), now.getMonth(), d).getDay()] && (!ini || s >= ini)) prev++; }
-    $("hMes").textContent = doMes.length;
-    $("hMesD").textContent = new Set(doMes.map((t) => t.data)).size + " de " + prev + " dias previstos";
-    const b = melhorReps("Barra pronada"), f = melhorReps("Flexão");
-    $("hBar").textContent = b ? b.v : "—"; $("hFlex").textContent = f ? f.v : "—";
-
     // semana
     const w = $("hWeek"); w.textContent = "";
     const d0 = new Date(); d0.setDate(d0.getDate() - d0.getDay());
@@ -363,7 +358,7 @@
     b.disabled = false;
   });
   $("hSeries").addEventListener("click", () => { draft = null; go("tabTreino"); });
-  $("hPesar").addEventListener("click", () => { setEvoMode("peso"); go("tabEvo"); setTimeout(() => $("pKg").focus(), 50); });
+  function irPesar() { setEvoMode("peso"); go("tabEvo"); setTimeout(() => $("pKg").focus(), 50); }
 
   // ---------- TREINAR ----------
   function seriesToExs(series) {
@@ -371,7 +366,7 @@
     series.forEach((s) => {
       let ex = exs.find((e) => e.nome === s.exercicio && e.ordem === s.ordem);
       if (!ex) { ex = { nome: s.exercicio, ordem: s.ordem, unid: s.segundos != null && s.reps == null ? "seg" : "reps", sets: [] }; exs.push(ex); }
-      ex.sets.push({ v: ex.unid === "seg" ? s.segundos : s.reps, kg: s.carga_kg != null ? Number(s.carga_kg) : null });
+      ex.sets.push({ v: ex.unid === "seg" ? s.segundos : s.reps, kg: s.carga_kg != null ? Number(s.carga_kg) : null, tipo: s.tipo_serie || null });
     });
     return exs;
   }
@@ -380,7 +375,7 @@
     const t = tipo ? ts.find((x) => x.tipo === tipo) : ts[0];
     const tp = t ? t.tipo : tipo || PLAN[parse(data).getDay()] || "mu";
     draft = t
-      ? { id: t.id, origData: t.data, origTipo: t.tipo, data: t.data, tipo: t.tipo, nota: t.nota || "", exs: seriesToExs(t.series) }
+      ? { id: t.id, origData: t.data, dur: t.duracao_seg, data: t.data, tipo: t.tipo, nota: t.nota || "", exs: seriesToExs(t.series) }
       : { id: null, data, tipo: tp, nota: "", exs: [] };
     renderDraft();
   }
@@ -393,18 +388,7 @@
     $("tSalvar").textContent = draft.id ? "Salvar alterações" : "Salvar treino";
     $("tExBox").hidden = draft.tipo === "mt" && !draft.exs.length;
     renderExs();
-    renderChips();
-  }
-  function renderChips() {
-    const c = $("tChips"); c.textContent = "";
-    const usados = new Set();
-    treinos.forEach((t) => t.series.forEach((s) => usados.add(s.exercicio)));
-    const lista = EXS.map((e) => e.n);
-    usados.forEach((n) => { if (!lista.includes(n)) lista.push(n); });
-    lista.forEach((n) => {
-      const b = chipEx(n);
-      b.onclick = () => addEx(n); c.appendChild(b);
-    });
+    chips("tChips", addEx);
   }
   // Miniatura do exercício (toque abre a imagem grande). Sem ilustração, não mostra nada.
   function fig(nome) {
@@ -492,30 +476,27 @@
     e.preventDefault();
     draft.data = $("tData").value; draft.nota = $("tNota").value.trim();
     if (!draft.data) { toast("Escolha o dia do treino."); return; }
+    if (treinos.some((t) => t.data === draft.data && t.tipo === draft.tipo && t.id !== draft.id)) { toast("Já existe " + NOME[draft.tipo].toLowerCase() + " em " + fmtD(draft.data) + ". Edite aquele treino pelo calendário."); return; }
     const btn = $("tSalvar"); btn.disabled = true; destravarSom();
     try {
       const { data: row, error } = await sb.from("treinos")
-        .upsert({ user_id: user.id, data: draft.data, tipo: draft.tipo, nota: draft.nota || null }, { onConflict: "user_id,data,tipo" })
+        .upsert({ user_id: user.id, data: draft.data, tipo: draft.tipo, nota: draft.nota || null, duracao_seg: draft.dur ?? null }, { onConflict: "user_id,data,tipo" })
         .select("id").single();
       if (error) throw error;
-      if (draft.id && draft.id !== row.id) { const r = await sb.from("treinos").delete().eq("id", draft.id); if (r.error) throw r.error; }
-      const del = await sb.from("series").delete().eq("treino_id", row.id); if (del.error) throw del.error;
+      const velhas = await sb.from("series").select("id").eq("treino_id", row.id); if (velhas.error) throw velhas.error;
       const linhas = [];
       draft.exs.forEach((ex, oi) => ex.sets.forEach((st, si) => {
         if (st.v == null && st.kg == null) return;
         linhas.push({ user_id: user.id, treino_id: row.id, exercicio: ex.nome, ordem: oi, serie: si + 1,
           reps: ex.unid === "reps" ? (st.v != null ? Math.round(st.v) : null) : null,
           segundos: ex.unid === "seg" ? (st.v != null ? Math.round(st.v) : null) : null,
-          carga_kg: st.kg });
+          carga_kg: st.kg, tipo_serie: st.tipo || null });
       }));
+      // grava as novas primeiro; só depois apaga as antigas (se a internet cair no meio, nada se perde)
       if (linhas.length) { const ins = await sb.from("series").insert(linhas); if (ins.error) throw ins.error; }
-      const antes = { b: melhorReps("Barra pronada"), f: melhorReps("Flexão") };
-      const ganhou = await recarregarEComemorar();
-      const dep = { b: melhorReps("Barra pronada"), f: melhorReps("Flexão") };
-      let msg = NOME[draft.tipo] + " salvo em " + fmtD(draft.data) + ".";
-      if (dep.b && (!antes.b || dep.b.v > antes.b.v)) msg = "Recorde de barras: " + dep.b.v + "! 🔥";
-      else if (dep.f && (!antes.f || dep.f.v > antes.f.v)) msg = "Recorde de flexões: " + dep.f.v + "! 🔥";
-      if (!ganhou) toast(msg);
+      if (velhas.data.length) { const del = await sb.from("series").delete().in("id", velhas.data.map((s) => s.id)); if (del.error) throw del.error; }
+      if (draft.id && draft.id !== row.id) { const r = await sb.from("treinos").delete().eq("id", draft.id); if (r.error) throw r.error; }
+      if (!(await recarregarEComemorar())) toast(NOME[draft.tipo] + " salvo em " + fmtD(draft.data) + ".");
       calSel = draft.data; draft = null; go("tabHome");
     } catch (err) {
       toast("Não salvou: " + ((err && err.message) || "tente de novo"));
@@ -643,18 +624,18 @@
     sel.innerHTML = nomes.map((n) => '<option value="' + esc(n) + '"' + (n === exSel ? " selected" : "") + ">" + esc(n) + "</option>").join("");
     $("xFig").innerHTML = fig(exSel);
     const sess = [];
-    treinos.forEach((t) => { const ss = t.series.filter((s) => s.exercicio === exSel); if (ss.length) sess.push({ data: t.data, ss }); });
+    treinos.forEach((t) => { const ss = t.series.filter((s) => s.exercicio === exSel); if (ss.length) sess.push({ data: t.data, ss, val: ss.filter((s) => s.tipo_serie !== "A") }); });
     const seg = sess.some((x) => x.ss.some((s) => s.segundos != null && s.reps == null));
     const val = (s) => (seg ? s.segundos : s.reps);
     const usaCarga = sess.some((x) => x.ss.some((s) => s.carga_kg));
     let rec = null, maxKg = null, tot = 0;
-    sess.forEach((x) => x.ss.forEach((s) => { const v = val(s); if (v != null) { tot += v; if (!rec || v > rec.v) rec = { v, data: x.data }; } if (s.carga_kg && (!maxKg || Number(s.carga_kg) > maxKg.v)) maxKg = { v: Number(s.carga_kg), data: x.data }; }));
+    sess.forEach((x) => x.val.forEach((s) => { const v = val(s); if (v != null) { tot += v; if (!rec || v > rec.v) rec = { v, data: x.data }; } if (s.carga_kg && (!maxKg || Number(s.carga_kg) > maxKg.v)) maxKg = { v: Number(s.carga_kg), data: x.data }; }));
     const u = seg ? "seg" : "reps";
     $("xStats").innerHTML =
       '<div class="stat"><span class="lbl">Recorde</span><b class="num">' + (rec ? rec.v : "—") + '</b><span class="small muted">' + u + " numa série" + (rec ? " · " + fmtD(rec.data) : "") + "</span></div>" +
       '<div class="stat"><span class="lbl">' + (usaCarga ? "Maior carga" : "Total") + '</span><b class="num">' + (usaCarga ? (maxKg ? fmtKg(maxKg.v).replace(",0", "") : "—") : tot) + '</b><span class="small muted">' + (usaCarga ? "kg" + (maxKg ? " · " + fmtD(maxKg.data) : "") : u + " em " + sess.length + " treino" + (sess.length > 1 ? "s" : "")) + "</span></div>";
     $("xChartT").textContent = "Melhor série por treino (" + u + ")";
-    $("xChart").innerHTML = chart(sess.map((x) => ({ x: x.data, y: Math.max(0, ...x.ss.map((s) => val(s) || 0)) })), { zero: true, color: "var(--gold)", label: "Evolução de " + exSel });
+    $("xChart").innerHTML = chart(sess.filter((x) => x.val.length).map((x) => ({ x: x.data, y: Math.max(0, ...x.val.map((s) => val(s) || 0)) })), { zero: true, color: "var(--gold)", label: "Evolução de " + exSel });
     $("xList").innerHTML = sess.slice().reverse().map((x) =>
       '<li><span class="num">' + fmtD(x.data) + '</span><span class="num small" style="text-align:right">' + x.ss.map((s) => (val(s) ?? "–") + (seg ? "s" : "") + (s.carga_kg ? " +" + fmtKg(s.carga_kg).replace(",0", "") + "kg" : "")).join(" · ") + "</span></li>").join("");
   }
@@ -691,13 +672,12 @@
     $("tRotEdit").hidden = m !== "rotina";
     $("tSessao").hidden = m !== "sessao";
     $("fTreino").hidden = m !== "manual";
-    $("title").textContent = m === "rotina" ? (rotEdit && rotEdit.id ? "Editar rotina" : "Nova rotina") : m === "sessao" ? "Treinando" : m === "manual" ? "Registro rápido" : "Treinar";
+    $("title").textContent = m === "rotina" ? (rotEdit && rotEdit.id ? "Editar rotina" : "Nova rotina") : m === "sessao" ? "Treinando" : m === "manual" ? (draft && draft.id ? "Editar" : "Anotar") : "Treinar";
     if (m === "hub") renderHub();
     if (m === "sessao") renderSessao();
     atualizarBanner();
   }
   $("tVoltar").addEventListener("click", () => { draft = null; treinoModo("hub"); window.scrollTo(0, 0); });
-  $("hubManual").addEventListener("click", () => { openDraft(hoje()); treinoModo("manual"); });
   $("hubVazio").addEventListener("click", () => iniciarSessao(null));
   $("hubNova").addEventListener("click", () => abrirRotina(null));
 
@@ -723,15 +703,10 @@
 
   // ---------- lista de rotinas ----------
   function renderHub() {
-    const box = $("hubRotinas"); if (!box) return;
+    const box = $("hubRotinas");
     box.textContent = "";
-    $("hubAviso").hidden = bancoNovo;
-    $("hubAviso").textContent = "Para salvar rotinas, rode o arquivo supabase/3-rotinas.sql no Supabase (SQL Editor). Enquanto isso, use o treino vazio.";
     if (!rotinas.length) {
-      const c = document.createElement("div"); c.className = "card";
-      c.innerHTML = '<p class="empty">Você ainda não tem rotinas. Crie a sua ou comece pela sugestão de treino de pull para a barra fixa.</p>';
-      const b = document.createElement("button"); b.type = "button"; b.className = "ghost"; b.textContent = "Usar modelo: Pull para barra fixa";
-      b.disabled = !bancoNovo; b.onclick = criarModeloPull; c.appendChild(b); box.appendChild(c); return;
+      box.innerHTML = '<p class="empty">Você ainda não tem rotinas. Toque em "+ Nova rotina" para montar a primeira.</p>'; return;
     }
     rotinas.forEach((r) => {
       const exs = r.exercicios || [];
@@ -748,34 +723,20 @@
     });
   }
 
-  async function criarModeloPull() {
-    const S = (n, alvo, tipo) => Array.from({ length: n }, () => ({ tipo: tipo || "N", alvo, kg: null }));
-    const exercicios = [
-      { nome: "Barra escapular", unid: "reps", descanso: 60, nota: "Aquecimento: só puxar as escápulas, braço estendido.", sets: S(2, 8, "A") },
-      { nome: "Barra pronada", unid: "reps", descanso: 150, nota: "Sempre primeiro, descansado. Pare 1 repetição antes da falha.", sets: S(5, 3) },
-      { nome: "Negativa na barra", unid: "reps", descanso: 90, nota: "Descer em 5 segundos.", sets: S(2, 3) },
-      { nome: "Barra supinada", unid: "reps", descanso: 120, nota: "", sets: S(3, 4) },
-      { nome: "Remada nas argolas", unid: "reps", descanso: 90, nota: "Quanto mais deitado, mais difícil.", sets: S(3, 10) },
-      { nome: "Rosca direta", unid: "reps", descanso: 60, nota: "Barra pesada.", sets: S(3, 10) },
-      { nome: "Face pull", unid: "reps", descanso: 60, nota: "Nas argolas.", sets: S(3, 12) },
-      { nome: "Dead hang", unid: "seg", descanso: 60, nota: "Pegada: aguente o máximo.", sets: S(3, 30) }
-    ];
-    const r = await sb.from("rotinas").insert({ user_id: user.id, nome: "Pull — barra fixa", exercicios, ordem: rotinas.length }).select().single();
-    if (r.error) { toast("Não salvou: " + r.error.message); return; }
-    rotinas.push(r.data); renderHub(); toast("Rotina criada. Ajuste as metas ao seu nível.");
-  }
-
   // ---------- editor de rotina ----------
+  function addRotEx(nome) {
+    const unid = unidPadrao(nome);
+    rotEdit.exercicios.push({ nome, unid, descanso: unid === "seg" ? 60 : 90, nota: "", sets: Array.from({ length: 3 }, () => ({ tipo: "N", alvo: null, kg: null })) }); renderRotEx();
+  }
   function abrirRotina(r) {
-    if (!bancoNovo) { toast("Rode o arquivo 3-rotinas.sql no Supabase para salvar rotinas."); return; }
     rotEdit = r ? JSON.parse(JSON.stringify({ id: r.id, nome: r.nome, exercicios: r.exercicios || [] })) : { id: null, nome: "", exercicios: [] };
     $("rNome").value = rotEdit.nome;
     $("rApagar").hidden = !rotEdit.id; $("rApagar").textContent = "Apagar"; $("rApagar").dataset.c = "";
-    chips("rChips", (n) => { rotEdit.exercicios.push({ nome: n, unid: unidPadrao(n), descanso: unidPadrao(n) === "seg" ? 60 : 90, nota: "", sets: [{ tipo: "N", alvo: null, kg: null }, { tipo: "N", alvo: null, kg: null }, { tipo: "N", alvo: null, kg: null }] }); renderRotEx(); });
+    chips("rChips", addRotEx);
     renderRotEx(); treinoModo("rotina"); window.scrollTo(0, 0);
   }
   $("rNome").addEventListener("input", () => { if (rotEdit) rotEdit.nome = $("rNome").value; });
-  $("rNovoGo").addEventListener("click", () => { const n = $("rNovo").value.trim(); if (!n) return; rotEdit.exercicios.push({ nome: n, unid: "reps", descanso: 90, nota: "", sets: [{ tipo: "N", alvo: null, kg: null }] }); $("rNovo").value = ""; renderRotEx(); });
+  $("rNovoGo").addEventListener("click", () => { const n = $("rNovo").value.trim(); if (!n) return; addRotEx(n); $("rNovo").value = ""; });
   $("rCancelar").addEventListener("click", () => { rotEdit = null; treinoModo("hub"); });
 
   function renderRotEx() {
@@ -934,37 +895,29 @@
     if (!feitos.length) { toast("Marque pelo menos uma série com ✓ antes de finalizar."); return; }
     const b = $("sFinalizar"); b.disabled = true; destravarSom();
     try {
-      const dur = Math.round((Date.now() - sessao.inicio) / 1000);
+      const dur = Math.min(4 * 3600, Math.round((Date.now() - sessao.inicio) / 1000)); // esquecido aberto conta no máximo 4 h
       const notaBase = [sessao.nome !== "Treino livre" ? sessao.nome : "", sessao.nota].filter(Boolean).join(" — ");
       const existente = treinos.find((t) => t.data === sessao.data && t.tipo === "mu");
       let tid, ordemBase = 0;
-      if (existente) {
+      if (existente && sessao.tid === existente.id) { tid = existente.id; ordemBase = sessao.ordemBase; } // segunda tentativa: o treino já foi criado, faltam as séries
+      else if (existente) {
         tid = existente.id; ordemBase = existente.series.reduce((m, s) => Math.max(m, s.ordem + 1), 0);
         const up = { nota: [existente.nota, notaBase].filter(Boolean).join(" · ") || null };
-        if (bancoNovo) up.duracao_seg = (existente.duracao_seg || 0) + dur;
+        up.duracao_seg = (existente.duracao_seg || 0) + dur;
         const r = await sb.from("treinos").update(up).eq("id", tid); if (r.error) throw r.error;
       } else {
-        const row = { user_id: user.id, data: sessao.data, tipo: "mu", nota: notaBase || null };
-        if (bancoNovo) row.duracao_seg = dur;
+        const row = { user_id: user.id, data: sessao.data, tipo: "mu", nota: notaBase || null, duracao_seg: dur };
         const r = await sb.from("treinos").insert(row).select("id").single(); if (r.error) throw r.error; tid = r.data.id;
       }
-      const linhas = feitos.map(({ ex, oi, s, k }) => {
-        const l = { user_id: user.id, treino_id: tid, exercicio: ex.nome, ordem: ordemBase + oi, serie: k,
+      sessao.tid = tid; sessao.ordemBase = ordemBase; salvarSessao();
+      const linhas = feitos.map(({ ex, oi, s, k }) => ({ user_id: user.id, treino_id: tid, exercicio: ex.nome, ordem: ordemBase + oi, serie: k,
           reps: ex.unid === "reps" ? (s.v != null ? Math.round(s.v) : null) : null,
-          segundos: ex.unid === "seg" ? (s.v != null ? Math.round(s.v) : null) : null, carga_kg: s.kg };
-        if (bancoNovo) l.tipo_serie = s.tipo;
-        return l;
-      });
+          segundos: ex.unid === "seg" ? (s.v != null ? Math.round(s.v) : null) : null, carga_kg: s.kg, tipo_serie: s.tipo }));
       const ins = await sb.from("series").insert(linhas); if (ins.error) throw ins.error;
-      const antes = { b: melhorReps("Barra pronada"), f: melhorReps("Flexão") };
       sessao = null; store.set(null); pararDescanso();
-      const ganhou = await recarregarEComemorar();
-      const dep = { b: melhorReps("Barra pronada"), f: melhorReps("Flexão") };
-      let msg = "Treino salvo: " + feitos.length + " séries em " + fmtT(dur) + ".";
-      if (dep.b && (!antes.b || dep.b.v > antes.b.v)) msg = "Recorde de barras: " + dep.b.v + "! 🔥 Treino salvo.";
-      else if (dep.f && (!antes.f || dep.f.v > antes.f.v)) msg = "Recorde de flexões: " + dep.f.v + "! 🔥 Treino salvo.";
-      if (!ganhou) toast(msg); go("tabHome");
-    } catch (err) { toast("Não salvou: " + ((err && err.message) || "tente de novo") + ". Seu treino continua aqui."); }
+      if (!(await recarregarEComemorar())) toast("Treino salvo: " + feitos.length + (feitos.length === 1 ? " série em " : " séries em ") + fmtT(dur) + ".");
+      go("tabHome");
+    } catch (err) { toast("Não salvou: " + ((err && err.message) || "tente de novo") + ". Seu treino continua aqui."); if (user) await loadAll(true); }
     b.disabled = false;
   });
 
@@ -996,7 +949,10 @@
   }
   $("sessBanner").addEventListener("click", () => { draft = null; go("tabTreino"); treinoModo("sessao"); });
 
+  let relogio = null;
   function tick() {
+    if (!sessao && !descanso) { clearInterval(relogio); relogio = null; atualizarBanner(); return; }
+    if (!relogio) relogio = setInterval(tick, 500);
     if (sessao) {
       const t = fmtT((Date.now() - sessao.inicio) / 1000);
       $("sTempo").textContent = t; $("sessBannerT").textContent = t;
@@ -1013,14 +969,13 @@
     }
     atualizarBanner();
   }
-  setInterval(tick, 500);
-
   // retoma um treino que ficou aberto (app fechado no meio do treino)
   (function retomar() {
     const s = store.get();
-    if (s && s.exs && Date.now() - s.inicio < 12 * 3600 * 1000) { sessao = s; }
+    if (s && s.exs && (Date.now() - s.inicio < 12 * 3600 * 1000 || s.exs.some((e) => e.sets.some((x) => x.feito)))) { sessao = s; } // com série feita, nunca joga fora
     else if (s) store.set(null);
     try { const d = JSON.parse(localStorage.getItem("ft_desc") || "null"); if (sessao && d && d.fim > Date.now()) { descanso = d; $("restBar").hidden = false; document.body.classList.add("resting"); } } catch (e) {}
+    tick();
   })();
 
 
@@ -1028,7 +983,6 @@
   // MARCAR TREINO EM QUALQUER DIA (janela rápida)
   // =====================================================================
   const GRUPOS = ["Costas", "Peito", "Perna", "Ombro", "Braço", "Corpo todo", "Cardio"];
-  let mk = null;
   function abrirMarcar(s) {
     if (!s || s > hoje()) return;
     const plan = PLAN[parse(s).getDay()];

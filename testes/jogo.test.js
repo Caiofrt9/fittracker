@@ -70,6 +70,11 @@ test("chefes: imagem existe, é leve e está no cache offline", () => {
   const fs = require("fs"), p = require("path").join(__dirname, "../app/"), sw = fs.readFileSync(p + "sw.js", "utf8");
   J.CHEFES.forEach((c) => { const t = fs.statSync(p + "chefes/" + c.id + ".webp").size; assert.ok(t > 3000 && t < 70000, c.id + " " + t); assert.ok(sw.includes('"' + c.id + '"')); });
 });
+test("missão de flexão conta as variações (aberta, diamante)", () => {
+  let n = 0; while (!J.missoesDoDia(dia(n), PLAN).includes("flexao")) n++;
+  const j = calc([T(dia(n), "mt", [S("Flexão Aberta", 12), S("Flexão Diamante", 8)])], dia(n));
+  assert.ok(j.missoes.find((m) => m.id === "flexao").ok);
+});
 test("níveis", () => {
   assert.equal(J.nivelDe(199).nivel, 1); assert.equal(J.nivelDe(200).nivel, 2); assert.equal(J.nivelDe(499).nivel, 2); assert.equal(J.nivelDe(500).nivel, 3); assert.equal(J.nivelDe(500).titulo, "Aprendiz");
 });

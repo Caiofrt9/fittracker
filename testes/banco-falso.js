@@ -8,10 +8,10 @@
     const q = {
       select: () => q, order: () => q, single: () => ((um = true), q), maybeSingle: () => ((um = true), q),
       insert: (b) => ((op = "insert"), (corpo = b), q), upsert: (b) => ((op = "upsert"), (corpo = b), q),
-      update: (b) => ((op = "update"), (corpo = b), q), delete: () => ((op = "delete"), q), eq: (c, v) => (filtros.push([c, v]), q),
+      update: (b) => ((op = "update"), (corpo = b), q), delete: () => ((op = "delete"), q), eq: (c, v) => (filtros.push((r) => r[c] === v), q), in: (c, vs) => (filtros.push((r) => vs.includes(r[c])), q),
       then: (ok, er) => Promise.resolve().then(() => {
-        if (window.FALHAR) return { data: null, error: { message: "sem rede" } };
-        const passa = (r) => filtros.every(([c, v]) => r[c] === v); let out;
+        if (window.FALHAR === 1 || window.FALHAR === op + " " + tab) return { data: null, error: { message: "sem rede" } };
+        const passa = (r) => filtros.every((f) => f(r)); let out;
         if (op === "select") { out = banco[tab].filter(passa); if (tab === "treinos") out = out.map((t) => ({ ...t, series: banco.series.filter((s) => s.treino_id === t.id) })); if (chave[tab] && tab !== "config") out = out.slice().sort((a, b) => a.data.localeCompare(b.data)); }
         if (op === "insert" || op === "upsert") out = [].concat(corpo).map((b) => { const velho = chave[tab] && banco[tab].find((r) => chave[tab].every((c) => r[c] === b[c])); if (velho && op === "insert") throw new Error("duplicate key"); if (velho) return Object.assign(velho, b); const n = { id: "n" + id++, ...b }; banco[tab].push(n); return n; });
         if (op === "update") { out = banco[tab].filter(passa); out.forEach((r) => Object.assign(r, corpo)); }

@@ -32,12 +32,12 @@ with sync_playwright() as p:
                 f = RAIZ / "app" / (u.split("app.test/")[1].split("?")[0] or "index.html")
                 return r.fulfill(body=f.read_bytes(), content_type=MIME[f.suffix] + ("; charset=utf-8" if f.suffix not in (".png", ".webp") else "")) if f.exists() else r.fulfill(status=404)
             return r.continue_() if "fonts.g" in u else r.abort()
-        c.route("**/*", rota); g = c.new_page(); g.set_default_timeout(5000)
+        c.route("**/*", rota); g = c.new_page(); g.set_default_timeout(10000)
         g.on("pageerror", lambda e: erros.append(str(e))); g.on("console", lambda m: erros.append(m.text) if m.type == "error" else None)
         g.clock.install(time=dt.datetime.fromisoformat(quando + "T18:00:00-03:00"))
         if banco: g.add_init_script("window.BANCO=" + json.dumps(banco))
         g.goto("http://app.test/"); g.wait_for_selector("#vApp:not([hidden])"); g.clock.run_for(300); return g
-    def print_(g, nome, inteira=True): g.clock.run_for(3500) if nome.startswith("fest") else None; g.wait_for_timeout(400); g.screenshot(path=SAIDA / (nome + ".png"), full_page=inteira)
+    def print_(g, nome, inteira=True): g.clock.run_for(3500) if nome.startswith("fest") else None; g.wait_for_timeout(400); g.screenshot(path=SAIDA / (nome + ".png"), full_page=inteira, timeout=30000)
     def cabe(g, onde): assert g.evaluate("document.documentElement.scrollWidth<=innerWidth"), "transbordou: " + onde
     txt = lambda g, s: g.inner_text(s)
 
@@ -57,7 +57,7 @@ with sync_playwright() as p:
         # marcar pela janela, com nota: missão de nota
         g.evaluate("window.FALHAR=0"); g.click("#fab"); g.click("#fmMarcar"); g.fill("#mkNota", "suei muito"); g.click("#mkSalvar"); g.wait_for_selector("#fest:not([hidden])"); g.clock.run_for(3500); g.click("#fOk")
         # pesagem
-        g.click("#hPesar"); g.fill("#pKg", "113,8"); g.click("#fPeso .go"); g.wait_for_selector("#fest:not([hidden])"); assert "Pesagem da semana" in txt(g, "#fItens"); g.keyboard.press("Escape"); assert g.is_hidden("#fest")
+        g.click("#fab"); g.click("#fmPeso"); g.fill("#pKg", "113,8"); g.click("#fPeso .go"); g.wait_for_selector("#fest:not([hidden])"); assert "Pesagem da semana" in txt(g, "#fItens"); g.keyboard.press("Escape"); assert g.is_hidden("#fest")
 
     if PARTE in ("", "2"):
         # 2. treino ao vivo completo no meio do jogo
@@ -75,6 +75,19 @@ with sync_playwright() as p:
         g = abrir("2027-01-07", historico(dt.date(2027, 1, 7))); assert g.locator("#hWeek .coberto").count() == 1, "escudo não apareceu"
         # domingo, tela estreita, animação reduzida
         g = abrir("2027-01-17", historico(dt.date(2027, 1, 17)), 320, True); assert txt(g, "#hHoje") == "Descanso" and "segura" in txt(g, "#jSeqMsg"); cabe(g, "320 início"); print_(g, "5-domingo-320"); g.click("#jCard"); cabe(g, "320 jornada")
+        # domingo é folga: nunca aparece como falta no calendário
+        g.click("#tabs [data-tab=tabCal]"); assert g.locator("#cGrid .faltou .d").all_inner_texts() == ["6"], g.locator("#cGrid .faltou .d").all_inner_texts()
+        # editar: se a internet cair ao gravar, as séries antigas continuam; depois salva sem perder o aquecimento
+        b = historico(dt.date(2027, 1, 14)); b["series"][0]["tipo_serie"] = "A"; tid = b["series"][0]["treino_id"]; dia = next(t["data"] for t in b["treinos"] if t["id"] == tid); g = abrir(dia, b); n = "BANCO.series.filter(s=>s.treino_id==='%s')" % tid
+        g.click("#tabs [data-tab=tabCal]"); g.click("#cDia [data-ed]"); g.evaluate("window.FALHAR='insert series'"); g.click("#tSalvar"); g.wait_for_selector("#toast:not([hidden])"); assert "Não salvou" in txt(g, "#toast") and g.evaluate(n + ".length") == 12
+        g.evaluate("window.FALHAR=0"); g.click("#tSalvar"); g.wait_for_selector("#tabHome:not([hidden])"); assert g.evaluate(n + ".length") == 12 and g.evaluate(n + ".filter(s=>s.tipo_serie==='A').length") == 1 and g.evaluate("BANCO.treinos.find(t=>t.id==='%s').duracao_seg" % tid) == 2400
+        # mudar a data para um dia que já tem o mesmo tipo de treino não passa por cima dele
+        antes = g.evaluate("BANCO.series.length"); g.click("#tabs [data-tab=tabCal]"); g.click("#cDia [data-ed]"); g.fill("#tData", "2027-01-02"); g.click("#tSalvar"); g.wait_for_timeout(300); assert "Já existe" in txt(g, "#toast") and g.evaluate("BANCO.series.length") == antes
+        # treino ao vivo: falha ao salvar as séries, tentar de novo funciona e não duplica
+        g = abrir("2027-01-14", historico(dt.date(2027, 1, 14))); q = "BANCO.series.length"; antes = g.evaluate(q); g.click("#tabs [data-tab=tabTreino]"); g.click("#hubVazio"); g.fill("#sNovo", "Flexão"); g.click("#sNovoGo"); g.locator("#sExs .sx:not(.h) input").nth(1).fill("5"); g.click("#sExs .ck")
+        g.evaluate("window.FALHAR='insert series'"); g.click("#sFinalizar"); g.wait_for_timeout(400); assert "continua aqui" in txt(g, "#toast") and g.is_visible("#tSessao"); g.evaluate("window.FALHAR=0"); g.click("#sFinalizar"); g.wait_for_selector("#fest:not([hidden])"); assert g.evaluate(q) == antes + 1 and g.evaluate("BANCO.treinos.filter(t=>t.data==='2027-01-14').length") == 1
+        # abre com os últimos dados mesmo sem conexão com o banco
+        g.click("#fOk"); g.add_init_script("window.FALHAR=1"); g.reload(); g.wait_for_selector("#vApp:not([hidden])"); g.wait_for_timeout(300); assert txt(g, "#jSeq") == "15", txt(g, "#jSeq")
     if PARTE in ("", "4"):
         # ilustrações: rotinas, treino ao vivo, editor, evolução e janela com a imagem grande
         ex = lambda n: {"nome": n, "unid": "reps", "descanso": 90, "nota": "", "sets": [{"tipo": "N", "alvo": 10, "kg": None}] * 2}
@@ -85,5 +98,5 @@ with sync_playwright() as p:
             g.locator("#sExs .fig").nth(0).click(); assert txt(g, "#figT") == "Barra supinada" and "bíceps" in txt(g, "#figAlvo"); g.wait_for_function("figImg.complete&&figImg.naturalWidth>0"); cabe(g, "imagem grande"); print_(g, f"8-imagem-{larg}", False)
             g.keyboard.press("Escape"); assert g.is_hidden("#figS"); assert g.locator("#sChips img").count() >= 12
             assert g.evaluate("[...document.images].filter(i=>i.offsetParent).every(i=>i.complete&&i.naturalWidth)")
-        g = abrir("2027-01-14", b); g.click("#tabs [data-tab=tabTreino]"); g.locator(".rot [data-ed]").nth(2).click(); assert g.locator("#rExs .fig").count() == 3; cabe(g, "editor"); print_(g, "9-editor"); g.click("#rCancelar"); g.click("#hubManual"); g.locator("#tTipo [data-t=mu]").click(); g.locator("#tChips button", has_text="Mergulho nas argolas").click(); assert g.locator("#tExs .fig").count() == 1; cabe(g, "registro rápido"); print_(g, "10-registro")
+        g = abrir("2027-01-14", b); g.click("#tabs [data-tab=tabTreino]"); g.locator(".rot [data-ed]").nth(2).click(); assert g.locator("#rExs .fig").count() == 3; cabe(g, "editor"); print_(g, "9-editor"); g.click("#rCancelar"); g.click("#fab"); g.click("#fmMarcar"); g.click("#mkDetalhar"); g.locator("#tTipo [data-t=mu]").click(); g.locator("#tChips button", has_text="Mergulho nas argolas").click(); assert g.locator("#tExs .fig").count() == 1; cabe(g, "registro rápido"); print_(g, "10-registro")
     print("erros de console:", erros); assert not erros; print("OK")

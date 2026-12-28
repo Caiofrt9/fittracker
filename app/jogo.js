@@ -63,7 +63,7 @@
   }
 
   // ---------- missões: cada uma devolve [feito, alvo] ----------
-  const barras = (r) => (r.reps["Barra pronada"] || 0) + (r.reps["Barra supinada"] || 0);
+  const somaDe = (o, re) => Object.keys(o).reduce((s, n) => s + (re.test(n) ? o[n] : 0), 0); // conta também as variações (flexão aberta, diamante…)
   const M = {
     treinar: { t: "Marque o treino do dia", f: (c) => [Math.min(1, c.r.treinos), 1] },
     nota: { t: "Escreva como foi o treino", f: (c) => [c.r.nota ? 1 : 0, 1] },
@@ -71,9 +71,9 @@
     exs: { t: "Faça 3 exercícios diferentes", f: (c) => [c.r.exs.size, 3] },
     recorde: { t: "Bata um recorde", f: (c) => [c.recordes, 1] },
     tempo: { t: "Treine 30 min com o cronômetro", f: (c) => [Math.floor(c.r.dur / 60), 30] },
-    barra: { t: "Some 15 barras no dia", f: (c) => [barras(c.r), 15] },
-    flexao: { t: "Some 20 flexões no dia", f: (c) => [c.r.reps["Flexão"] || 0, 20] },
-    prancha: { t: "Some 60 s de prancha", f: (c) => [c.r.segs["Prancha"] || 0, 60] },
+    barra: { t: "Some 15 barras no dia", f: (c) => [somaDe(c.r.reps, /^barra (pronada|supinada|fixa)/i), 15] },
+    flexao: { t: "Some 20 flexões no dia", f: (c) => [somaDe(c.r.reps, /^flex[ãa]o/i), 20] },
+    prancha: { t: "Some 60 s de prancha", f: (c) => [somaDe(c.r.segs, /^prancha/i), 60] },
     pesar: { t: "Faça a pesagem da semana", f: (c) => [c.pesouSemana ? 1 : 0, 1] },
     descanso: { t: "Descanso merecido: 4 dias treinados na última semana", f: (c) => [c.diasSemanaPassada, 4] }
   };

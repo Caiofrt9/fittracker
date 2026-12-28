@@ -60,12 +60,10 @@ Como o app é só seu, depois de criar sua conta você pode ir em **Authenticati
 - **Início** — o contador de treinos seguidos, seu nível, o treino de hoje (um toque marca), as missões do dia, a semana, o chefe do mês e a meta de peso.
 - **Jornada** — toque no cartão de nível: títulos, conquistas, últimos pontos e as regras.
 - **Treinar → Minhas rotinas** — monte rotinas com exercícios, séries (normal, A = aquecimento, F = falha), metas de repetições/carga e o descanso de cada exercício. Em **Iniciar rotina**, a coluna *Anterior* mostra o que você fez da última vez; toque em ✓ ao terminar cada série e o cronômetro de descanso começa sozinho (−15 / +15 / Pular). Se fechar o app no meio, o treino continua de onde parou.
-- **Treinar → Registro rápido** — escolha o dia e o tipo. Em musculação/calistenia, adicione exercícios e anote cada série: repetições (ou segundos, no dead hang e na prancha) e carga extra em kg, se usar. Deixe a carga vazia para peso do corpo. "Repetir último treino" copia o treino anterior para você só ajustar os números.
-- **Calendário** — dourado = muay thai, azul = musculação, vermelho = dia sem treino. Toque num dia para ver, editar ou apagar.
+- **Botão + → Marcar treino → Anotar séries e cargas** (ou toque num dia do Calendário) — para um treino que já passou: anote cada série, com repetições (ou segundos, no dead hang e na prancha) e carga extra em kg, se usar. Deixe a carga vazia para peso do corpo. "Repetir último treino" copia o treino anterior.
+- **Calendário** — laranja = muay thai, verde = musculação, vermelho = dia sem treino. Toque num dia para ver, editar ou apagar.
 - **Evolução** — gráfico do peso com a linha da meta, e a evolução de cada exercício (recorde e melhor série de cada treino).
 - **Ajustes** — mudar a meta e sair da conta.
-
-Os recordes da tela inicial vêm dos exercícios **Barra pronada** e **Flexão**: use esses nomes para eles contarem.
 
 ## Atualizar o app depois
 

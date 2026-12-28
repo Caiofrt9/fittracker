@@ -9,7 +9,7 @@ App pessoal do Caio no iPhone pra registrar treinos (muay thai e musculação em
 ## Stack e publicação
 - Site estático, sem build. O Netlify publica a pasta `app/` (ver `netlify.toml`) a cada push na `main`.
 - `app/index.html`, `app/styles.css`, `app/app.js`, `app/config.js` (URL e chave anon do Supabase), `app/sw.js` (service worker) e `app/manifest.webmanifest`.
-- **Ao mudar qualquer arquivo do app, aumentar a versão `CACHE` em `app/sw.js`** (ex.: `fittracker-v7` → `v8`). Senão o iPhone continua mostrando a versão antiga.
+- **Ao mudar qualquer arquivo do app, aumentar a versão `CACHE` em `app/sw.js`** (ex.: `fittracker-v7` → `v8`). O app abre direto do que está guardado no aparelho: sem aumentar a versão, a mudança nunca chega ao iPhone.
 - Supabase: projeto **"Fit Tracker"**, id `zcfqmanozkcnoogomvtc`. Tabelas usadas: `config` (meta de peso), `pesagens`, `treinos`, `series` e `rotinas`. A pasta `supabase/` guarda o SQL.
 - `widget/`: widget à parte, só mexer se ele pedir.
 
@@ -27,7 +27,7 @@ App pessoal do Caio no iPhone pra registrar treinos (muay thai e musculação em
 - Para criar uma nova (`ferramentas/ilustracoes/`): postura e músculos em `boneco.py` (gera cor, cinza e mapa), acabamento com `gerar.sh` no gerador de imagens local (sobre a versão cinza), cor com `pintar.py`. Conferir a postura no olho. Depois, incluir no `exercicios.js` e na lista do `sw.js`.
 
 ## Visual
-Mesmo estilo do MoneyTracker (app irmão), mas em **preto e azul**: fontes Bricolage Grotesque e Figtree, cartões arredondados, cartão de destaque escuro e modo escuro automático. Azul é musculação e a cor do app, dourado é muay thai, vermelho é dia sem treino.
+Preto puro com verde-limão: fontes Sora e Figtree, cartões arredondados e só modo escuro. Verde (`--blue`, nome antigo) é musculação e a cor do app, laranja (`--gold`) é muay thai, vermelho é dia sem treino. Domingo é folga e nunca conta como falta.
 
 ## Testar sem o banco real
-Interceptar `supabase.min.js` e `config.js` com mocks e rodar o Playwright em `app/index.html` local (Chrome em `/usr/bin/google-chrome`, com `service_workers="block"`).
+`uv run --no-project --with playwright python testes/telas.py PASTA_DOS_PRINTS [1|2|3|4]` (banco falso em `testes/banco-falso.js`) e `node --test testes/`.

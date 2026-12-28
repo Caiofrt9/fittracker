@@ -13,7 +13,7 @@
 <link rel="icon" href="icons/fit-192.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700;800&family=Figtree:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700;800&family=Figtree:wght@400;500;600;700&display=swap" crossorigin>
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -79,7 +79,7 @@
           <h2 id="hHoje">—</h2>
           <p class="small muted" id="hHojeD"></p>
           <button class="go marcar" id="hGo" type="button">Marcar treino</button>
-          <div class="btns"><button class="ghost grow" id="hSeries" type="button">Anotar séries</button><button class="ghost grow" id="hPesar" type="button">Registrar peso</button></div>
+          <div class="btns"><button class="ghost grow" id="hSeries" type="button">Anotar séries</button></div>
         </div>
         <div class="card">
           <div class="row-between"><h2>Missões de hoje</h2><span class="small muted num" id="jMisN"></span></div>
@@ -100,14 +100,9 @@
         <div class="card chefe" id="jChefe"></div>
         <div class="card goal">
           <div class="row-between"><span class="lbl">Meta: <span id="hMeta">80</span> kg</span><span class="num small" id="hMetaTxt"></span></div>
+          <div class="peso-l"><b class="num" id="hPeso"></b><span class="small muted num" id="hPesoD"></span></div>
           <div class="bar"><i id="hFill"></i></div>
           <div class="row-between small muted num"><span id="hIni"></span><span id="hFim"></span></div>
-        </div>
-        <div class="stats">
-          <div class="stat"><span class="lbl">Peso atual</span><b class="num" id="hPeso">—</b><span class="small muted" id="hPesoD">sem pesagem</span></div>
-          <div class="stat"><span class="lbl">Perdido</span><b class="num" id="hPerdido">—</b><span class="small muted" id="hPerdidoD"></span></div>
-          <div class="stat"><span class="lbl">Treinos no mês</span><b class="num" id="hMes">0</b><span class="small muted" id="hMesD"></span></div>
-          <div class="stat"><span class="lbl">Recordes</span><div class="recs"><div><b class="num" id="hBar">—</b><span class="small muted">barras</span></div><div><b class="num" id="hFlex">—</b><span class="small muted">flexões</span></div></div></div>
         </div>
       </section>
 
@@ -135,13 +130,11 @@
         <!-- Hub: rotinas -->
         <div id="tHub" class="stack">
           <div class="card">
-            <div class="row-between"><h2>Começar</h2></div>
-            <div class="btns"><button class="go grow" id="hubVazio" type="button">Treino vazio</button><button class="ghost" id="hubManual" type="button">Registro rápido</button></div>
-            <p class="small muted">Registro rápido serve para muay thai ou para lançar um treino que já passou.</p>
+            <button class="go" id="hubVazio" type="button">Começar treino vazio</button>
+            <p class="small muted">Treino que já passou? Toque no dia, no Calendário.</p>
           </div>
           <div class="row-between"><h2>Minhas rotinas</h2><button class="link" id="hubNova" type="button">+ Nova rotina</button></div>
           <div id="hubRotinas" class="exs"></div>
-          <p class="small muted" id="hubAviso" hidden></p>
         </div>
 
         <!-- Editor de rotina -->
@@ -182,7 +175,7 @@
           </div>
         </div>
 
-        <!-- Registro rápido / edição -->
+        <!-- Anotar ou editar um treino que já aconteceu -->
         <form id="fTreino" class="form">
           <div class="card form">
             <div class="row2">
@@ -286,7 +279,6 @@
     <div class="fab-bg" id="fabBg" hidden></div>
     <div class="fab-menu" id="fabMenu" hidden>
       <button type="button" class="fm primary" id="fmMarcar"><span class="fm-ic"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span>Marcar treino de hoje</span><i>›</i></button>
-      <button type="button" class="fm" id="fmRotina"><span class="fm-ic"><svg viewBox="0 0 24 24"><path d="M4 5.5h6.5a2 2 0 0 1 2 2V19a2 2 0 0 0-2-2H4zM20 5.5h-6.5a2 2 0 0 0-2 2V19a2 2 0 0 1 2-2H20z" fill="none" stroke-width="1.9" stroke-linejoin="round"/></svg></span><span>Iniciar rotina</span><i>›</i></button>
       <button type="button" class="fm" id="fmPeso"><span class="fm-ic"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4" fill="none" stroke-width="1.9"/><path d="M9 10a3 3 0 0 1 6 0M12 10l1.5-1.5" fill="none" stroke-width="1.9" stroke-linecap="round"/></svg></span><span>Registrar peso</span><i>›</i></button>
       <button type="button" class="fm" id="fmAjustes"><span class="fm-ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" fill="none" stroke-width="1.9"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8" fill="none" stroke-width="1.9" stroke-linecap="round"/></svg></span><span>Ajustes e meta</span><i>›</i></button>
     </div>
