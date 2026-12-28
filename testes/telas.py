@@ -1,5 +1,5 @@
 # Testa o app no Chrome com banco falso e tira prints (390x844).
-# uv run --no-project --with playwright python testes/telas.py PASTA_DOS_PRINTS [parte 1, 2, 3 ou 4; sem parte roda tudo]
+# uv run --no-project --with playwright python testes/telas.py PASTA_DOS_PRINTS [parte 1, 2, 3, 4 ou 5; sem parte roda tudo]
 import sys, json, pathlib, datetime as dt
 from playwright.sync_api import sync_playwright
 RAIZ = pathlib.Path(__file__).resolve().parent.parent; SAIDA = pathlib.Path(sys.argv[1]); SAIDA.mkdir(parents=True, exist_ok=True)
@@ -112,4 +112,18 @@ with sync_playwright() as p:
             g.keyboard.press("Escape"); assert g.is_hidden("#figS"); assert g.locator("#sChips img").count() >= 12
             assert g.evaluate("[...document.images].filter(i=>i.offsetParent).every(i=>i.complete&&i.naturalWidth)")
         g = abrir("2027-01-14", b); g.click("#tabs [data-tab=tabTreino]"); g.locator(".rot [data-ed]").nth(2).click(); assert g.locator("#rExs .fig").count() == 3; cabe(g, "editor"); print_(g, "9-editor"); g.click("#rCancelar"); g.click("#fab"); g.click("#fmMarcar"); g.click("#mkDetalhar"); g.locator("#tTipo [data-t=mu]").click(); g.locator("#tChips button", has_text="Mergulho nas argolas").click(); assert g.locator("#tExs .fig").count() == 1; cabe(g, "registro rápido"); print_(g, "10-registro")
+    if PARTE in ("", "5"):
+        # cardio: à parte do treino, não mexe na sequência; muay thai já conta
+        b = historico(dt.date(2027, 1, 14)); b["cardios"] = [{"id": "k1", "data": "2027-01-09", "tipo": "corrida", "minutos": 22, "km": 1.8}]
+        g = abrir("2027-01-14", b); assert "Extra" in txt(g, "#kMsg") and "1,8 km" in txt(g, "#kKm") and txt(g, "#kSem") == "2 dias na semana", txt(g, "#kSem"); cabe(g, "cardio")
+        g.click("#kBts button:nth-child(1)"); assert g.is_hidden("#kdKmL") and g.is_hidden("#kdApagar"); g.click("#kdSalvar"); assert "quantos minutos" in txt(g, "#toast"); g.fill("#kdMin", "7,5"); g.click("#kdSalvar"); assert "inteiro" in txt(g, "#toast") and g.evaluate("BANCO.cardios.length") == 1
+        g.fill("#kdMin", "10"); g.evaluate("window.FALHAR='upsert cardios'"); g.click("#kdSalvar"); g.wait_for_timeout(200); assert "Não salvou" in txt(g, "#toast") and g.is_visible("#kd"); g.evaluate("window.FALHAR=0"); g.click("#kdSalvar"); g.wait_for_selector("#fest:not([hidden])"); g.clock.run_for(3500); assert txt(g, "#fXp") == "+20 pontos", txt(g, "#fXp"); g.click("#fOk")
+        assert txt(g, "#jSeq") == "14" and "chegar a 15" in txt(g, "#jSeqMsg") and txt(g, "#kSem") == "3 dias na semana" and "10 min" in txt(g, "#kBts")
+        g.click("#kBts button:nth-child(2)"); g.fill("#kdMin", "35"); g.fill("#kdKm", "5,2"); print_(g, "14-cardio-janela", False); g.click("#kdSalvar"); g.wait_for_selector("#fest:not([hidden])"); assert "5 km" in txt(g, "#fNovas"); g.click("#fOk"); assert "Conseguiu" in txt(g, "#kKm"); print_(g, "15-cardio-feito")
+        g.click("#kBts button:nth-child(2)"); assert g.input_value("#kdKm") == "5,2"; g.click("#kdApagar"); g.click("#kdApagar"); g.wait_for_function("BANCO.cardios.length===2"); g.wait_for_timeout(200); assert "1,8 km" in txt(g, "#kKm")
+        # calendário: marcar cardio em dia passado continua sendo dia sem treino
+        g.click("#tabs [data-tab=tabCal]"); g.locator("#cGrid .day", has=g.locator(".d", has_text="6")).first.click(); assert "Nenhum treino" in txt(g, "#cDia"); g.click("#cCardio"); g.fill("#kdMin", "8"); g.click("#kdSalvar"); g.wait_for_selector("#fest:not([hidden])"); g.click("#fOk"); assert "8 min" in txt(g, "#cDia") and g.locator("#cGrid .faltou").count() == 1; print_(g, "16-cardio-calendario")
+        # dia de muay thai: marcar o treino completa o cardio; telas vazia e estreita
+        g = abrir("2026-12-28", None, 320); cabe(g, "cardio 320"); assert "já vale" in txt(g, "#kMsg") and "nenhuma" in txt(g, "#kKm"); g.click("#hGo"); g.wait_for_selector("#fest:not([hidden])"); g.click("#fOk"); assert "Feito com o muay thai" in txt(g, "#kMsg"); g.click("#kBts button"); cabe(g, "janela 320")
+        g = abrir("2026-12-29", {**historico(dt.date(2026, 12, 28)), "cardios": [{"id": "k", "data": "2026-12-28", "tipo": "corrida", "minutos": 20, "km": 1.5}, {"id": "j", "data": "2026-12-29", "tipo": "corda", "minutos": 10, "km": None}]}); print_(g, "17-cardio-inicio"); g.locator(".cardio").screenshot(path=SAIDA / "18-cartao.png", style="nav,#tabs,#fab{visibility:hidden}")
     print("erros de console:", erros); assert not erros; print("OK")

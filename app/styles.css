@@ -3,7 +3,7 @@
 :root{
   --bg:#000000; --surface:#121212; --surface2:#1b1b1b; --ink:#f4f6f2; --muted:#8e938b; --line:#262626;
   --blue:#a3e635; --blue-soft:#1d2a0c; --on-blue:#0a0f02;      
-  --gold:#ff8a3d; --gold-soft:#3a1f0d; --on-gold:#1a0b00;      
+  --cyan:#38d6f5; --cyan-soft:#08262d; --gold:#ff8a3d; --gold-soft:#3a1f0d; --on-gold:#1a0b00;      
   --red:#ff4d5e; --red-soft:#2e0f13; --good:#a3e635; --gray:#5d625a;
   --hero:#121212; --hero-ink:#f4f6f2; --hero-soft:#262626;
   --glow:0 0 22px rgba(163,230,53,.35);
@@ -421,3 +421,14 @@ main{padding-bottom:calc(120px + env(safe-area-inset-bottom,0px))}
 .carta b{font-size:.78rem;line-height:1.2;padding:6px 6px 2px;color:var(--muted)} .carta span{font-size:.72rem}
 .carta.agora{border-color:var(--red)} .carta.ok{border-color:var(--blue)} .carta.agora img,.carta.ok img{filter:none} .carta.agora b,.carta.ok b{color:var(--ink)}
 .peso-l{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap} .peso-l b{font-family:var(--display);font-weight:800;font-size:1.8rem;line-height:1.1}
+
+/* cardio */
+.kbts{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.kbts button{background:#0a0a0a;border:1.5px solid var(--line);border-radius:18px;padding:14px 12px;display:flex;flex-direction:column;gap:2px;text-align:left;font-weight:700;color:inherit}
+.kbts small{font-weight:500;color:var(--muted)}
+.kbts .ok{border-color:var(--cyan);background:var(--cyan-soft)} .kbts .ok small{color:var(--cyan)}
+.kmeta{margin-top:4px} .cardio .bar i{background:linear-gradient(90deg,#0e7490,var(--cyan));box-shadow:none}
+.chip.corda,.chip.corrida{background:var(--cyan);color:#04191f}
+#kdTipo button[aria-pressed="true"]{background:var(--cyan);color:#04191f}
+.kcampos{display:flex;gap:10px} .kcampos label{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px} .kcampos input{background:#0a0a0a;width:100%}
+.sw.cyan{background:var(--cyan)}

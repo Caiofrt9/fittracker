@@ -83,3 +83,10 @@ test("ganhos batem com a diferença; apagar devolve os pontos", () => {
   assert.equal(g.xp, b.xp); assert.equal(g.itens.reduce((x, e) => x + e.xp, 0), g.xp); assert.deepEqual(g.novas.map((c) => c.id), ["t1"]);
   assert.ok(J.ganhos(b, a).xp < 0);
 });
+
+test("cardio: vale pontos, não soma nem quebra a sequência, e 5 km dá conquista", () => {
+  const base = seguidos([1, 2]), k = [{ data: dia(2), tipo: "corda", minutos: 10 }, { data: dia(2), tipo: "corrida", minutos: 35, km: 5 }, { data: dia(-3), tipo: "corrida", km: 9 }];
+  const a = calc(base, dia(2)), j = J.calcular({ treinos: base, pesos: [], cardios: k, hoje: dia(2), inicio, plan: PLAN });
+  assert.equal(j.seq, a.seq); assert.equal(soma(j, "cardio:"), 50); assert.equal(j.xp - a.xp, 50); assert.ok(j.conquistas.find((c) => c.id === "k5").ok); assert.equal(j.conquistas.find((c) => c.id === "k1").v, 1);
+  assert.equal(J.calcular({ treinos: [], pesos: [], cardios: k, hoje: dia(3), inicio, plan: PLAN }).seq, 0);
+});

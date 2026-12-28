@@ -82,6 +82,13 @@
           <button class="go marcar" id="hGo" type="button">Marcar treino</button>
           <div class="btns"><button class="ghost grow" id="hSeries" type="button">Anotar séries</button></div>
         </div>
+        <div class="card cardio">
+          <div class="row-between"><h2>Cardio de hoje</h2><span class="small muted num" id="kSem"></span></div>
+          <p class="small" id="kMsg"></p>
+          <div class="kbts" id="kBts"></div>
+          <div class="row-between small kmeta"><b>Meta: correr 5 km</b><span class="muted num" id="kKm"></span></div>
+          <div class="bar"><i id="kFill"></i></div>
+        </div>
         <div class="card">
           <div class="row-between"><h2>Missões de hoje</h2><span class="small muted num" id="jMisN"></span></div>
           <div class="missoes" id="jMis"></div>
@@ -120,6 +127,7 @@
         <div class="card regras small muted">
           <h2>Como funciona</h2>
           <p><b>Pontos:</b> treino vale 50 (outro, 30), seguir o plano +20, cada série +3 (até 60 por dia) e recorde +40.</p>
+          <p><b>Cardio:</b> corda vale 20 e corrida 30, uma vez por dia cada. O muay thai já conta como cardio. É um extra: não soma nem quebra a sequência.</p>
           <p><b>Sequência:</b> cada dia treinado soma 1 treino seguido. A folga de domingo não quebra. Com 3, 7, 14 e 30 seguidos, os treinos valem ×1,1, ×1,25, ×1,5 e ×2.</p>
           <p><b>Escudo:</b> cobre um dia perdido. Você começa com 1, ganha outro a cada 7 dias de sequência e guarda até 2.</p>
           <p><b>Chefe do mês:</b> todo ponto que você ganha tira vida dele. O que é o ponto fraco dele tira em dobro.</p>
@@ -217,7 +225,7 @@
           </div>
           <div class="cal" id="cGrid"></div>
           <div class="legend small muted">
-            <span><i class="sw gold"></i>Muay thai</span><span><i class="sw blue"></i>Musculação</span><span><i class="sw gray"></i>Outro</span><span><i class="sw red"></i>Sem treino</span>
+            <span><i class="sw gold"></i>Muay thai</span><span><i class="sw blue"></i>Musculação</span><span><i class="sw gray"></i>Outro</span><span><i class="sw cyan"></i>Cardio</span><span><i class="sw red"></i>Sem treino</span>
           </div>
         </div>
         <div class="card" id="cDia"></div>
@@ -331,6 +339,18 @@
       <button type="button" class="go grow" id="mkSalvar" disabled>Marcar treino</button>
     </div>
   </div>
+  <div class="sheet-bg" id="kdBg" hidden></div>
+  <form class="sheet" id="kd" role="dialog" aria-modal="true" aria-labelledby="kdT" novalidate hidden>
+    <div class="sheet-grip"></div>
+    <div class="row-between"><h2 id="kdT"></h2><button type="button" class="link" id="kdFechar">Fechar</button></div>
+    <div class="seg" id="kdTipo"><button type="button" data-t="corda">Corda</button><button type="button" data-t="corrida">Corrida</button></div>
+    <div class="kcampos">
+      <label><span class="lbl">Minutos</span><input type="text" inputmode="numeric" id="kdMin" maxlength="3" placeholder="ex.: 10"></label>
+      <label id="kdKmL"><span class="lbl">Distância (km)</span><input type="text" inputmode="decimal" id="kdKm" maxlength="6" placeholder="ex.: 1,5"></label>
+    </div>
+    <p class="small muted" id="kdDica"></p>
+    <div class="btns"><button type="button" class="ghost danger" id="kdApagar" hidden>Apagar</button><button type="submit" class="go grow" id="kdSalvar">Salvar</button></div>
+  </form>
   <div class="fest" id="fest" role="dialog" aria-modal="true" aria-labelledby="fXp" hidden>
     <div class="confete" id="fConf" aria-hidden="true"></div>
     <div class="fest-in">

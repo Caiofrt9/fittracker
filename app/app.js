@@ -27,7 +27,7 @@
 
   // ---------- estado ----------
   let sb = null, user = null;
-  let pesos = [], treinos = [], metaKg = 80, temMeta = false;
+  let pesos = [], treinos = [], cardios = [], kd = null, metaKg = 80, temMeta = false;
   let calView = new Date(); calView.setDate(1);
   let calSel = hoje();
   let draft = null, mk = null;
@@ -54,7 +54,7 @@
     const tinha = !!navigator.serviceWorker.controller;
     navigator.serviceWorker.register("sw.js").catch(() => {});
     // chegou versão nova: recarrega sozinho, menos se houver algo sendo preenchido
-    navigator.serviceWorker.addEventListener("controllerchange", () => { if (tinha && !draft && !rotEdit && !mk && !$("pKg").value && $("fest").hidden) location.reload(); });
+    navigator.serviceWorker.addEventListener("controllerchange", () => { if (tinha && !draft && !rotEdit && !mk && !kd && !$("pKg").value && $("fest").hidden) location.reload(); });
   }
 
   sb.auth.getSession().then(({ data }) => onSession(data.session));
@@ -142,25 +142,27 @@
   // ---------- dados ----------
   // Cópia dos últimos dados no aparelho: a tela abre na hora, enquanto os atuais chegam
   function abrirGuardado() {
-    try { const g = JSON.parse(localStorage.getItem("ft_dados") || "null"); if (!g || g.uid !== user.id) return; ({ pesos, treinos, rotinas, metaKg } = g); renderAll(); } catch (e) {}
+    try { const g = JSON.parse(localStorage.getItem("ft_dados") || "null"); if (!g || g.uid !== user.id) return; ({ pesos, treinos, rotinas, metaKg } = g); cardios = g.cardios || []; renderAll(); } catch (e) {}
   }
   async function loadAll(quieto) {
     $("topNote").textContent = "carregando…";
     try {
-      let [p, t, c, r] = await Promise.all([
+      let [p, t, c, r, k] = await Promise.all([
         sb.from("pesagens").select("id,data,kg").order("data"),
         sb.from("treinos").select("id,data,tipo,nota,duracao_seg,series(id,exercicio,ordem,serie,reps,segundos,carga_kg,tipo_serie)").order("data"),
         sb.from("config").select("meta_kg").maybeSingle(),
-        sb.from("rotinas").select("id,nome,exercicios,ordem,criado_em").order("ordem").order("criado_em")
+        sb.from("rotinas").select("id,nome,exercicios,ordem,criado_em").order("ordem").order("criado_em"),
+        sb.from("cardios").select("id,data,tipo,minutos,km").order("data")
       ]);
-      if (r.error) throw r.error;
+      if (r.error) throw r.error; if (k.error) throw k.error;
+      cardios = (k.data || []).map((x) => ({ ...x, km: x.km == null ? null : Number(x.km) }));
       rotinas = r.data || [];
       if (p.error) throw p.error; if (t.error) throw t.error;
       pesos = (p.data || []).map((r) => ({ ...r, kg: Number(r.kg) }));
       treinos = (t.data || []).map((r) => ({ ...r, series: (r.series || []).sort((a, b) => a.ordem - b.ordem || a.serie - b.serie) }));
       temMeta = !!c.data && !c.error; if (c.data && c.data.meta_kg != null) metaKg = Number(c.data.meta_kg);
       $("topNote").textContent = ""; carregou = true;
-      try { localStorage.setItem("ft_dados", JSON.stringify({ uid: user.id, pesos, treinos, rotinas, metaKg })); } catch (e) {}
+      try { localStorage.setItem("ft_dados", JSON.stringify({ uid: user.id, pesos, treinos, cardios, rotinas, metaKg })); } catch (e) {}
     } catch (err) {
       $("topNote").textContent = "sem conexão";
       if (!quieto) toast("Não consegui carregar seus dados. Confira a internet.");
@@ -197,6 +199,7 @@
     const ds = pesos.map((p) => p.data).concat(treinos.map((t) => t.data)).sort();
     return ds[0] || null;
   }
+  const cardiosDoDia = (s) => cardios.filter((c) => c.data === s);
   function treinosDoDia(s) { return treinos.filter((t) => t.data === s); }
   // Antes do dia de início (config.js) nenhum dia conta como falta
   const antesDoInicio = (s) => !!cfg.jogoInicio && s < cfg.jogoInicio;
@@ -231,12 +234,12 @@
   $("fmPeso").addEventListener("click", () => { fabMenu(false); irPesar(); });
   $("fmAjustes").addEventListener("click", () => { fabMenu(false); go("tabAj"); });
 
-  function renderAll() { calcularJogo(); renderHome(); renderJogo(); renderCal(); renderPeso(); renderExEvo(); renderHub(); $("mKg").value = fmtKg(metaKg); }
+  function renderAll() { calcularJogo(); renderHome(); renderJogo(); renderCardio(); renderCal(); renderPeso(); renderExEvo(); renderHub(); $("mKg").value = fmtKg(metaKg); }
 
   // =====================================================================
   // JOGO: telas e comemoração (as contas ficam em jogo.js)
   // =====================================================================
-  function calcularJogo() { jogo = Jogo.calcular({ treinos, pesos, hoje: hoje(), inicio: cfg.jogoInicio || hoje(), plan: PLAN }); }
+  function calcularJogo() { jogo = Jogo.calcular({ treinos, pesos, cardios, hoje: hoje(), inicio: cfg.jogoInicio || hoje(), plan: PLAN }); }
   function coberto(s) { return !!jogo && jogo.congelados.includes(s); }
   const plural = (n, um, varios) => n + " " + (n === 1 ? um : varios);
   const barra = (v, max) => '<div class="bar"><i style="width:' + Math.min(100, (v / max) * 100) + '%"></i></div>';
@@ -583,8 +586,8 @@
       if (ts.length) b.classList.add(ts.find((t) => t.tipo === "mt") ? "mt" : ts[0].tipo === "mu" ? "mu" : "x");
       const fal = faltou(s); if (fal) b.classList.add("faltou");
       b.innerHTML = '<span class="d num">' + d + '</span><span class="p">' + (fal ? "Faltou" : ts.length ? ts.map((t) => (t.tipo === "mt" ? "MT" : t.tipo === "mu" ? "Musc" : "Out")).join("+") : antesDoInicio(s) ? "" : plan ? (plan === "mt" ? "MT" : "Musc") : "Desc.") + "</span>" +
-        ts.map((t) => '<i class="mk" style="--c:' + COR[t.tipo] + '"></i>').join("");
-      b.setAttribute("aria-label", d + " de " + MESES[m] + (ts.length ? ", feito: " + ts.map((t) => NOME[t.tipo]).join(" e ") : fal ? ", sem treino" : ""));
+        ts.map((t) => '<i class="mk" style="--c:' + COR[t.tipo] + '"></i>').join("") + (cardiosDoDia(s).length ? '<i class="mk" style="--c:var(--cyan)"></i>' : "");
+      b.setAttribute("aria-label", d + " de " + MESES[m] + (ts.length ? ", feito: " + ts.map((t) => NOME[t.tipo]).join(" e ") : fal ? ", sem treino" : "") + (cardiosDoDia(s).length ? ", com cardio" : ""));
       b.onclick = () => { calSel = s; renderCal(); };
       g.appendChild(b);
     }
@@ -603,7 +606,8 @@
       h += '<div class="treino"><div class="row-between"><span class="chip ' + t.tipo + '">' + NOME[t.tipo] + '</span><span class="btns"><button type="button" class="link" data-ed="' + t.id + '">editar</button><button type="button" class="link danger" data-del="' + t.id + '">apagar</button></span></div>' +
         (t.nota ? '<p class="small muted">' + esc(t.nota) + "</p>" : "") + (t.series.length ? "<ul>" + resumoSeries(t) + "</ul>" : "") + "</div>";
     });
-    if (s <= hoje()) h += '<button type="button" class="ghost" id="cNovo">Marcar treino neste dia</button>';
+    cardiosDoDia(s).forEach((c) => { h += '<div class="treino"><div class="row-between"><span><span class="chip ' + c.tipo + '">' + CNOME[c.tipo] + '</span> <span class="small num">' + detCardio(c) + '</span></span><button type="button" class="link" data-k="' + c.tipo + '">editar</button></div></div>'; });
+    if (s <= hoje()) h += '<button type="button" class="ghost" id="cNovo">Marcar treino neste dia</button><button type="button" class="ghost" id="cCardio">Marcar cardio neste dia</button>';
     box.innerHTML = h;
     box.querySelectorAll("[data-ed]").forEach((b) => (b.onclick = () => { const t = treinos.find((x) => x.id === b.dataset.ed); openDraft(t.data, t.tipo); go("tabTreino"); }));
     box.querySelectorAll("[data-del]").forEach((b) => (b.onclick = async () => {
@@ -611,7 +615,8 @@
       const r = await sb.from("treinos").delete().eq("id", b.dataset.del);
       if (r.error) toast("Não apagou: " + r.error.message); else { toast("Treino apagado."); loadAll(); }
     }));
-    const n = $("cNovo"); if (n) n.onclick = () => abrirMarcar(s);
+    box.querySelectorAll("[data-k]").forEach((b) => (b.onclick = () => abrirCardio(s, b.dataset.k)));
+    const n = $("cNovo"); if (n) { n.onclick = () => abrirMarcar(s); $("cCardio").onclick = () => abrirCardio(s); }
   }
 
   // ---------- EVOLUÇÃO ----------
@@ -1044,7 +1049,7 @@
   // =====================================================================
   // MARCAR TREINO EM QUALQUER DIA (janela rápida)
   // =====================================================================
-  const GRUPOS = ["Costas", "Peito", "Perna", "Ombro", "Braço", "Corpo todo", "Cardio"];
+  const GRUPOS = ["Costas", "Peito", "Perna", "Ombro", "Braço", "Corpo todo"];
   function abrirMarcar(s) {
     if (!s || s > hoje()) return;
     const plan = PLAN[parse(s).getDay()];
@@ -1106,6 +1111,66 @@
     fecharMarcar();
     toast("Treino marcado em " + fmtD(s) + ": " + NOME[tipo] + (nota ? " (" + nota + ")" : "") + ".");
     await recarregarEComemorar();
+  });
+
+  // =====================================================================
+  // CARDIO (à parte do treino: corda e corrida; o muay thai já conta)
+  // =====================================================================
+  const CNOME = { corda: "Corda", corrida: "Corrida" }, META_KM = 5;
+  const fmtKm = (n) => n.toLocaleString("pt-BR", { maximumFractionDigits: 2 });
+  const detCardio = (c) => [c.minutos ? c.minutos + " min" : "", c.km ? fmtKm(c.km) + " km" : ""].filter(Boolean).join(" · ");
+  function renderCardio() {
+    const s = hoje(), cs = cardiosDoDia(s), mt = treinosDoDia(s).some((t) => t.tipo === "mt"), plan = PLAN[new Date().getDay()];
+    $("kMsg").textContent = mt ? "Feito com o muay thai ✓" : cs.length ? "Feito ✓" : plan === "mt" ? "O muay thai de hoje já vale como cardio." : plan ? "Extra de hoje: vale pontos e não quebra a sequência." : "Dia de descanso. Só se der vontade.";
+    $("kMsg").className = "small " + (mt || cs.length ? "good" : "muted");
+    const dom = new Date(); dom.setDate(dom.getDate() - dom.getDay()); const ini = iso(dom);
+    const n = new Set(cardios.concat(treinos.filter((t) => t.tipo === "mt")).filter((x) => x.data >= ini && x.data <= s).map((x) => x.data)).size;
+    $("kSem").textContent = plural(n, "dia", "dias") + " na semana";
+    const b = $("kBts"); b.textContent = "";
+    Object.keys(CNOME).forEach((t) => {
+      const c = cs.find((x) => x.tipo === t), e = document.createElement("button"); e.type = "button"; e.className = c ? "ok" : "";
+      e.innerHTML = "<span>" + CNOME[t] + (c ? " ✓" : "") + '</span><small class="num">' + (c ? detCardio(c) : "+" + Jogo.XP[t] + " pontos") + "</small>";
+      e.onclick = () => abrirCardio(s, t); b.appendChild(e);
+    });
+    const km = Math.max(0, ...cardios.map((c) => (c.tipo === "corrida" && c.km) || 0));
+    $("kKm").textContent = km >= META_KM ? "Conseguiu! " + fmtKm(km) + " km" : km ? "maior corrida: " + fmtKm(km) + " km" : "nenhuma corrida ainda";
+    $("kFill").style.width = Math.min(100, (km / META_KM) * 100) + "%";
+  }
+  function abrirCardio(s, tipo) {
+    if (!s || s > hoje()) return;
+    kd = { data: s, tipo: tipo || "corda" };
+    $("kdT").textContent = s === hoje() ? "Cardio de hoje" : "Cardio de " + fmtD(s);
+    $("kdMin").value = $("kdKm").value = ""; pintarCardio(true); $("kdBg").hidden = false; $("kd").hidden = false;
+  }
+  function pintarCardio(preencher) {
+    const c = cardiosDoDia(kd.data).find((x) => x.tipo === kd.tipo), corr = kd.tipo === "corrida";
+    document.querySelectorAll("#kdTipo button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.t === kd.tipo ? "true" : "false"));
+    $("kdKmL").hidden = !corr; $("kdApagar").hidden = !c; $("kdApagar").textContent = "Apagar"; $("kdApagar").dataset.c = "";
+    $("kdDica").textContent = corr ? "Pode alternar corrida e caminhada. Conte a distância toda." : "Some os minutos de todos os blocos.";
+    if (preencher) { $("kdMin").value = c && c.minutos ? c.minutos : ""; $("kdKm").value = c && c.km ? fmtKm(c.km) : ""; }
+  }
+  function fecharCardio() { $("kdBg").hidden = true; $("kd").hidden = true; kd = null; }
+  document.querySelectorAll("#kdTipo button").forEach((b) => b.addEventListener("click", () => { kd.tipo = b.dataset.t; pintarCardio(true); }));
+  $("kdFechar").addEventListener("click", fecharCardio); $("kdBg").addEventListener("click", fecharCardio);
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && kd) fecharCardio(); });
+  $("kd").addEventListener("submit", async (e) => {
+    e.preventDefault(); if (!kd) return;
+    const { data, tipo } = kd, corr = tipo === "corrida", mi = num($("kdMin").value.trim()), km = corr ? num($("kdKm").value.trim()) : null;
+    const minRuim = $("kdMin").value.trim() && !(Number.isInteger(mi) && mi >= 1 && mi <= 600), kmRuim = corr && $("kdKm").value.trim() && !(km >= 0.01 && km <= 100);
+    if (minRuim || kmRuim) { toast(minRuim ? "Minutos: use um número inteiro de 1 a 600." : "Distância: use um número até 100 km."); return; }
+    if (mi == null && km == null) { toast(corr ? "Escreva os minutos ou a distância." : "Escreva quantos minutos."); return; }
+    const b = $("kdSalvar"); b.disabled = true; destravarSom();
+    const r = await sb.from("cardios").upsert({ user_id: user.id, data, tipo, minutos: mi, km: km == null ? null : Math.round(km * 100) / 100 }, { onConflict: "user_id,data,tipo" });
+    b.disabled = false;
+    if (r.error) { toast("Não salvou: " + r.error.message); return; }
+    fecharCardio(); toast(CNOME[tipo] + " salva."); await recarregarEComemorar();
+  });
+  $("kdApagar").addEventListener("click", async () => {
+    const b = $("kdApagar"), c = cardiosDoDia(kd.data).find((x) => x.tipo === kd.tipo); if (!c) return;
+    if (b.dataset.c !== "1") { b.dataset.c = "1"; b.textContent = "Confirmar?"; setTimeout(() => { b.dataset.c = ""; b.textContent = "Apagar"; }, 3000); return; }
+    const r = await sb.from("cardios").delete().eq("id", c.id);
+    if (r.error) { toast("Não apagou: " + r.error.message); return; }
+    fecharCardio(); toast("Cardio apagado."); loadAll();
   });
 
   document.addEventListener("visibilitychange", () => { if (!document.hidden && user) loadAll(); });

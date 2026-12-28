@@ -3,7 +3,7 @@
 // Assim, editar ou apagar um treino corrige os pontos sozinho.
 (function (raiz) {
   "use strict";
-  const XP = { treino: { mt: 50, mu: 50, ou: 30 }, plano: 20, serie: 3, tetoSeries: 60, recorde: 40, tetoRecordes: 3, pesagem: 15, missao: 20, bau: 30, desafio: 150, chefe: 300 };
+  const XP = { treino: { mt: 50, mu: 50, ou: 30 }, plano: 20, serie: 3, tetoSeries: 60, recorde: 40, tetoRecordes: 3, pesagem: 15, corda: 20, corrida: 30, missao: 20, bau: 30, desafio: 150, chefe: 300 };
   const MAX_ESCUDOS = 2;
   const TITULOS = [[1, "Iniciante"], [3, "Aprendiz"], [5, "Guerreiro"], [8, "Casca-grossa"], [12, "Lutador"], [16, "Veterano"], [20, "Mestre"], [25, "Campeão"], [30, "Lenda"]];
   // Chefes do mês (janeiro a dezembro): cada um é um motivo real para faltar ao treino.
@@ -111,15 +111,16 @@
     ["m10", "Oito armas", "10 treinos de muay thai", "🥊", (a) => a.mt, 10], ["m50", "Nak muay", "50 treinos de muay thai", "🐯", (a) => a.mt, 50],
     ["r1", "Mais forte que ontem", "1º recorde", "📈", (a) => a.recordes, 1], ["r10", "Quebra-recordes", "10 recordes", "🏆", (a) => a.recordes, 10],
     ["x100", "Cem séries", "100 séries", "🧱", (a) => a.series, 100], ["x1000", "Mil séries", "1.000 séries", "🏔️", (a) => a.series, 1000],
-    ["p4", "De olho na meta", "Pesagem em 4 semanas", "⚖️", (a) => a.semanasPeso, 4], ["c1", "Caça-chefes", "Derrote um chefe do mês", "👑", (a) => a.chefes, 1]
+    ["p4", "De olho na meta", "Pesagem em 4 semanas", "⚖️", (a) => a.semanasPeso, 4], ["c1", "Caça-chefes", "Derrote um chefe do mês", "👑", (a) => a.chefes, 1],
+    ["k1", "Primeira corrida", "Marque a 1ª corrida", "🏃", (a) => a.corridas, 1], ["k5", "Os primeiros 5 km", "Corra 5 km de uma vez", "🏅", (a) => a.km, 5], ["j10", "Pés leves", "Pule corda em 10 dias", "🪢", (a) => a.cordas, 10]
   ];
 
   // ---------- cálculo completo ----------
-  function calcular({ treinos, pesos, hoje, inicio, plan }) {
+  function calcular({ treinos, pesos, cardios = [], hoje, inicio, plan }) {
     const porDia = {}; treinos.forEach((t) => (porDia[t.data] = porDia[t.data] || []).push(t));
     const pesoDias = new Set(pesos.map((p) => p.data));
     const extrato = []; // { chave, data, nome, xp }
-    const ac = { treinos: 0, mt: 0, series: 0, recordes: 0, melhorSeq: 0, semanasPerfeitas: 0, semanasPeso: 0, chefes: 0 };
+    const ac = { treinos: 0, mt: 0, series: 0, recordes: 0, melhorSeq: 0, semanasPerfeitas: 0, semanasPeso: 0, chefes: 0, cordas: 0, corridas: 0, km: 0 };
     let xp = 0, seq = 0, escudos = 1, semana = null, mes = null, missoes = [], hojeMult = 1;
     const congelados = [], semanas = {};
     const dar = (chave, data, nome, v) => { extrato.push({ chave, data, nome, xp: v }); xp += v; mes.dano += FRACO[mes.fraco][1](chave) ? v * 2 : v; };
@@ -166,6 +167,12 @@
       ac.series += r.series; ac.recordes += recs.length;
       semana.series += r.series; semana.recordes += recs.length;
       if (ts.length) { semana.dias++; if (previsto) semana.planoDias++; if (previsto && semana.planoDias === Object.keys(plan).length) ac.semanasPerfeitas++; }
+
+      // cardio: ponto extra, fora da sequência (nem soma, nem quebra) e sem depender da distância
+      cardios.filter((c) => c.data === s).forEach((c) => {
+        dar("cardio:" + s + c.tipo, s, c.tipo === "corda" ? "Corda" : "Corrida", XP[c.tipo]);
+        if (c.tipo === "corda") ac.cordas++; else { ac.corridas++; ac.km = Math.max(ac.km, c.km || 0); }
+      });
 
       // pesagem: uma vez por semana, valendo pelo registro e nunca pelo número
       if (pesoDias.has(s) && !semana.pesou) { semana.pesou = true; ac.semanasPeso++; dar("peso:" + dom, s, "Pesagem da semana", XP.pesagem); }
