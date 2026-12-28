@@ -86,8 +86,8 @@
   const CONQ = [
     ["t1", "Primeiro passo", "Marque o 1º treino", "👟", (a) => a.treinos, 1], ["t10", "Pegou gosto", "10 treinos", "💪", (a) => a.treinos, 10],
     ["t50", "Rotina de ferro", "50 treinos", "⚙️", (a) => a.treinos, 50], ["t100", "Centurião", "100 treinos", "💯", (a) => a.treinos, 100],
-    ["s3", "Aquecendo", "3 dias em sequência", "🔥", (a) => a.melhorSeq, 3], ["s7", "Imparável", "7 dias em sequência", "⚡", (a) => a.melhorSeq, 7],
-    ["s30", "Fora da curva", "30 dias em sequência", "🌋", (a) => a.melhorSeq, 30], ["sp", "Semana perfeita", "Todos os 6 dias do plano numa semana", "📅", (a) => a.semanasPerfeitas, 1],
+    ["s3", "Aquecendo", "3 treinos seguidos", "🔥", (a) => a.melhorSeq, 3], ["s7", "Imparável", "7 treinos seguidos", "⚡", (a) => a.melhorSeq, 7],
+    ["s30", "Fora da curva", "30 treinos seguidos", "🌋", (a) => a.melhorSeq, 30], ["sp", "Semana perfeita", "Todos os 6 dias do plano numa semana", "📅", (a) => a.semanasPerfeitas, 1],
     ["m10", "Oito armas", "10 treinos de muay thai", "🥊", (a) => a.mt, 10], ["m50", "Nak muay", "50 treinos de muay thai", "🐯", (a) => a.mt, 50],
     ["r1", "Mais forte que ontem", "1º recorde", "📈", (a) => a.recordes, 1], ["r10", "Quebra-recordes", "10 recordes", "🏆", (a) => a.recordes, 10],
     ["x100", "Cem séries", "100 séries", "🧱", (a) => a.series, 100], ["x1000", "Mil séries", "1.000 séries", "🏔️", (a) => a.series, 1000],

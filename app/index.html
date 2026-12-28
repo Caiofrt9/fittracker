@@ -56,12 +56,21 @@
     <main>
       <!-- INÍCIO -->
       <section id="tabHome" class="tab">
+        <div class="card sequencia" id="jSeqCard">
+          <div class="seq-l">
+            <span class="seq-fogo" aria-hidden="true">🔥</span>
+            <b class="num" id="jSeq">0</b>
+            <span class="seq-t"><strong id="jSeqT">treinos seguidos</strong><span class="small muted num" id="jRec"></span></span>
+            <span class="selos"><span class="selo" id="jEsc"></span><span class="selo ac" id="jMult" hidden></span></span>
+          </div>
+          <div class="seq-d" id="jSeqD" aria-hidden="true"></div>
+          <p class="small" id="jSeqMsg"></p>
+        </div>
         <button type="button" class="card nivel" id="jCard" aria-label="Ver sua jornada">
           <span class="anel" id="jAnel"><b class="num" id="jNivel">1</b><small>nível</small></span>
           <span class="nivel-txt">
             <strong id="jTitulo">Iniciante</strong>
             <span class="small muted num" id="jFalta"></span>
-            <span class="selos"><span class="selo fogo" id="jSeq"></span><span class="selo" id="jEsc"></span><span class="selo ac" id="jMult" hidden></span></span>
           </span>
           <i class="seta" aria-hidden="true">›</i>
         </button>
@@ -106,7 +115,7 @@
       <section id="tabJogo" class="tab" hidden>
         <div class="stats">
           <div class="stat"><span class="lbl">Pontos</span><b class="num" id="gXp">0</b><span class="small muted" id="gXpD"></span></div>
-          <div class="stat"><span class="lbl">Melhor sequência</span><b class="num" id="gSeq">0</b><span class="small muted">dias de treino</span></div>
+          <div class="stat"><span class="lbl">Melhor sequência</span><b class="num" id="gSeq">0</b><span class="small muted">treinos seguidos</span></div>
         </div>
         <div class="card"><h2>Títulos</h2><ol class="trilha" id="gTit"></ol></div>
         <div class="card"><div class="row-between"><h2>Conquistas</h2><span class="small muted num" id="gConqN"></span></div><div class="medalhas" id="gConq"></div></div>
@@ -114,7 +123,7 @@
         <div class="card regras small muted">
           <h2>Como funciona</h2>
           <p><b>Pontos:</b> treino vale 50 (outro, 30), seguir o plano +20, cada série +3 (até 60 por dia) e recorde +40.</p>
-          <p><b>Sequência:</b> cada dia treinado soma 1. A folga de domingo não quebra. Com 3, 7, 14 e 30 dias, os treinos valem ×1,1, ×1,25, ×1,5 e ×2.</p>
+          <p><b>Sequência:</b> cada dia treinado soma 1 treino seguido. A folga de domingo não quebra. Com 3, 7, 14 e 30 seguidos, os treinos valem ×1,1, ×1,25, ×1,5 e ×2.</p>
           <p><b>Escudo:</b> cobre um dia perdido. Você começa com 1, ganha outro a cada 7 dias de sequência e guarda até 2.</p>
           <p><b>Chefe do mês:</b> todo ponto que você ganha tira vida dele.</p>
         </div>

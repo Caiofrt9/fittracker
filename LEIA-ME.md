@@ -57,7 +57,7 @@ Como o app é só seu, depois de criar sua conta você pode ir em **Authenticati
 
 ## Como usar
 
-- **Início** — seu nível, a sequência, o treino de hoje (um toque marca), as missões do dia, a semana, o chefe do mês e a meta de peso.
+- **Início** — o contador de treinos seguidos, seu nível, o treino de hoje (um toque marca), as missões do dia, a semana, o chefe do mês e a meta de peso.
 - **Jornada** — toque no cartão de nível: títulos, conquistas, últimos pontos e as regras.
 - **Treinar → Minhas rotinas** — monte rotinas com exercícios, séries (normal, A = aquecimento, F = falha), metas de repetições/carga e o descanso de cada exercício. Em **Iniciar rotina**, a coluna *Anterior* mostra o que você fez da última vez; toque em ✓ ao terminar cada série e o cronômetro de descanso começa sozinho (−15 / +15 / Pular). Se fechar o app no meio, o treino continua de onde parou.
 - **Treinar → Registro rápido** — escolha o dia e o tipo. Em musculação/calistenia, adicione exercícios e anote cada série: repetições (ou segundos, no dead hang e na prancha) e carga extra em kg, se usar. Deixe a carga vazia para peso do corpo. "Repetir último treino" copia o treino anterior para você só ajustar os números.

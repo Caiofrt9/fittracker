@@ -128,7 +128,9 @@
     return ds[0] || null;
   }
   function treinosDoDia(s) { return treinos.filter((t) => t.data === s); }
-  function faltou(s) { const ini = inicioData(); return !!ini && s >= ini && s < hoje() && !treinosDoDia(s).length; }
+  // Antes do dia de início (config.js) nenhum dia conta como falta
+  const antesDoInicio = (s) => !!cfg.jogoInicio && s < cfg.jogoInicio;
+  function faltou(s) { const ini = inicioData(); return !!ini && s >= ini && !antesDoInicio(s) && s < hoje() && !treinosDoDia(s).length; }
   function melhorReps(nome) {
     let best = null;
     treinos.forEach((t) => t.series.forEach((s) => { if (s.exercicio === nome && s.reps != null && s.tipo_serie !== "A" && (!best || s.reps > best.v)) best = { v: s.reps, data: t.data }; }));
@@ -176,7 +178,17 @@
     $("jNivel").textContent = j.nivel; $("jTitulo").textContent = j.titulo;
     $("jAnel").style.setProperty("--p", (j.noNivel / j.precisa) * 100 + "%");
     $("jFalta").textContent = "faltam " + fmtN(j.precisa - j.noNivel) + " para o nível " + (j.nivel + 1);
-    $("jSeq").textContent = "🔥 " + plural(j.seq, "dia", "dias"); $("jSeq").classList.toggle("zero", !j.seq);
+    // contador de treinos seguidos
+    const feitoHoje = treinosDoDia(hoje()).length > 0, folga = !PLAN[new Date().getDay()], p = j.proxMult;
+    $("jSeqCard").classList.toggle("zero", !j.seq); $("jSeqCard").classList.toggle("feito", feitoHoje);
+    $("jSeq").textContent = j.seq; $("jSeqT").textContent = j.seq === 1 ? "treino seguido" : "treinos seguidos";
+    $("jRec").textContent = "recorde: " + j.melhorSeq;
+    const cheios = j.seq ? ((j.seq - 1) % 7) + 1 : 0;
+    $("jSeqD").innerHTML = Array.from({ length: 7 }, (_, i) => '<i class="' + (i < cheios ? "ok" : i === cheios && !feitoHoje && !folga ? "prox" : "") + '"></i>').join("");
+    const bonus = p ? " Com " + p.dias + " seguidos, os treinos valem ×" + String(p.mult).replace(".", ",") + "." : "";
+    $("jSeqMsg").textContent = feitoHoje ? "Hoje está garantido!" + bonus
+      : folga ? (j.seq ? "Folga hoje: sua sequência está segura." : "Folga hoje. Comece sua sequência amanhã.")
+      : j.seq ? "Treine hoje para chegar a " + (j.seq + 1) + "." + bonus : "Marque o treino de hoje e comece sua sequência.";
     $("jEsc").textContent = "🛡️ " + j.escudos; $("jEsc").setAttribute("aria-label", plural(j.escudos, "escudo", "escudos"));
     $("jMult").hidden = j.mult === 1; $("jMult").textContent = "×" + String(j.mult).replace(".", ",");
 
@@ -246,7 +258,7 @@
   function comemorar(g) {
     const j = jogo, calmo = window.matchMedia("(prefers-reduced-motion:reduce)").matches, grande = g.subiu || g.novas.length > 0;
     clearTimeout(toastT); $("toast").hidden = true;
-    $("fTopo").innerHTML = g.subiu ? '<span class="lbl">Subiu de nível</span><strong>Nível ' + j.nivel + "</strong><span>" + j.titulo + "</span>" : j.seq > 1 ? "<strong>🔥 " + j.seq + "</strong><span>dias em sequência</span>" : "<strong>Boa!</strong>";
+    $("fTopo").innerHTML = g.subiu ? '<span class="lbl">Subiu de nível</span><strong>Nível ' + j.nivel + "</strong><span>" + j.titulo + "</span>" : j.seq > 1 ? "<strong>🔥 " + j.seq + "</strong><span>treinos seguidos</span>" : "<strong>Boa!</strong>";
     const soma = {}; g.itens.forEach((e) => (soma[e.nome] = (soma[e.nome] || 0) + e.xp));
     $("fItens").innerHTML = Object.keys(soma).map((n, i) => '<li style="--i:' + i + '"><span>' + esc(n) + '</span><b class="num">+' + soma[n] + "</b></li>").join("");
     $("fNivel").textContent = "Nível " + j.nivel; $("fNivelXp").textContent = fmtN(j.noNivel) + " de " + fmtN(j.precisa);
@@ -520,7 +532,7 @@
       if (s === hoje()) b.classList.add("hoje"); if (s === calSel) b.classList.add("sel");
       if (ts.length) b.classList.add(ts.find((t) => t.tipo === "mt") ? "mt" : ts[0].tipo === "mu" ? "mu" : "x");
       const fal = faltou(s); if (fal) b.classList.add("faltou");
-      b.innerHTML = '<span class="d num">' + d + '</span><span class="p">' + (fal ? "Faltou" : ts.length ? ts.map((t) => (t.tipo === "mt" ? "MT" : t.tipo === "mu" ? "Musc" : "Out")).join("+") : plan ? (plan === "mt" ? "MT" : "Musc") : "Desc.") + "</span>" +
+      b.innerHTML = '<span class="d num">' + d + '</span><span class="p">' + (fal ? "Faltou" : ts.length ? ts.map((t) => (t.tipo === "mt" ? "MT" : t.tipo === "mu" ? "Musc" : "Out")).join("+") : antesDoInicio(s) ? "" : plan ? (plan === "mt" ? "MT" : "Musc") : "Desc.") + "</span>" +
         ts.map((t) => '<i class="mk" style="--c:' + COR[t.tipo] + '"></i>').join("");
       b.setAttribute("aria-label", d + " de " + MESES[m] + (ts.length ? ", feito: " + ts.map((t) => NOME[t.tipo]).join(" e ") : fal ? ", sem treino" : ""));
       b.onclick = () => { calSel = s; renderCal(); };

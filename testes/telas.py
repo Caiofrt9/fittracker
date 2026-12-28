@@ -43,11 +43,15 @@ with sync_playwright() as p:
 
     if PARTE in ("", "1"):
         # 1. dia zero: tudo zerado, um toque marca e comemora
-        g = abrir("2026-12-28"); assert txt(g, "#jNivel") == "1" and "0 dias" in txt(g, "#jSeq"); print_(g, "1-inicio-zerado")
+        g = abrir("2026-12-28"); assert txt(g, "#jNivel") == "1" and txt(g, "#jSeq") == "0" and "comece" in txt(g, "#jSeqMsg"); print_(g, "1-inicio-zerado")
         g.click("#hGo"); g.wait_for_selector("#fest:not([hidden])"); g.clock.run_for(3500); assert txt(g, "#fXp") == "+90 pontos", txt(g, "#fXp"); print_(g, "fest-1", False)
-        g.click("#fOk"); assert g.is_hidden("#fest") and "1 dia" in txt(g, "#jSeq") and "feito" in txt(g, "#hHoje")
+        g.click("#fOk"); assert g.is_hidden("#fest") and txt(g, "#jSeq") == "1" and txt(g, "#jSeqT") == "treino seguido" and "garantido" in txt(g, "#jSeqMsg") and "feito" in txt(g, "#hHoje")
+        # nenhum dia antes do início aparece como falta (o banco falso tem treino em 02/11)
+        g2 = abrir("2026-12-30", historico(dt.date(2026, 12, 28))); assert g2.locator("#hWeek .faltou").count() == 2; g2.click("#tabs [data-tab=tabCal]")
+        assert g2.locator("#cGrid .faltou .d").all_inner_texts() == ["28", "29"], g2.locator("#cGrid .faltou .d").all_inner_texts(); print_(g2, "11-calendario-dezembro")
+        g2.evaluate("document.querySelector('#cPrev,#cAnt,[aria-label*=nterior]').click()"); assert g2.locator("#cGrid .faltou").count() == 0
         # apagar devolve os pontos
-        g.click("#hGo"); g.click("#mkFeitos [data-del]"); g.click("#mkFeitos [data-del]"); g.wait_for_function("BANCO.treinos.length===0"); g.wait_for_timeout(200); g.click("#mkFechar"); assert "0 dias" in txt(g, "#jSeq"); assert g.is_hidden("#fest")
+        g.click("#hGo"); g.click("#mkFeitos [data-del]"); g.click("#mkFeitos [data-del]"); g.wait_for_function("BANCO.treinos.length===0"); g.wait_for_timeout(200); g.click("#mkFechar"); assert txt(g, "#jSeq") == "0"; assert g.is_hidden("#fest")
         # falha de rede: não comemora
         g.evaluate("window.FALHAR=1"); g.click("#hGo"); g.wait_for_timeout(300); assert g.is_hidden("#fest") and "Não salvou" in txt(g, "#toast")
         # marcar pela janela, com nota: missão de nota
@@ -57,7 +61,7 @@ with sync_playwright() as p:
 
     if PARTE in ("", "2"):
         # 2. treino ao vivo completo no meio do jogo
-        g = abrir("2027-01-14", historico(dt.date(2027, 1, 14))); cabe(g, "início"); print_(g, "2-inicio-em-jogo"); xp0 = txt(g, "#gXp") if g.is_visible("#gXp") else None
+        g = abrir("2027-01-14", historico(dt.date(2027, 1, 14))); cabe(g, "início"); assert txt(g, "#jSeq") == "14" and "chegar a 15" in txt(g, "#jSeqMsg") and g.locator("#jSeqD .ok").count() == 7; print_(g, "2-inicio-em-jogo"); xp0 = txt(g, "#gXp") if g.is_visible("#gXp") else None
         assert g.locator("#hWeek .faltou").count() == 0
         g.click("#jCard"); cabe(g, "jornada"); print_(g, "3-jornada")
         g.click("#tabs [data-tab=tabTreino]"); g.click("#hubVazio"); g.fill("#sNovo", "Barra pronada"); g.click("#sNovoGo")
@@ -70,7 +74,7 @@ with sync_playwright() as p:
         # semana com escudo usado
         g = abrir("2027-01-07", historico(dt.date(2027, 1, 7))); assert g.locator("#hWeek .coberto").count() == 1, "escudo não apareceu"
         # domingo, tela estreita, animação reduzida
-        g = abrir("2027-01-17", historico(dt.date(2027, 1, 17)), 320, True); assert txt(g, "#hHoje") == "Descanso"; cabe(g, "320 início"); print_(g, "5-domingo-320"); g.click("#jCard"); cabe(g, "320 jornada")
+        g = abrir("2027-01-17", historico(dt.date(2027, 1, 17)), 320, True); assert txt(g, "#hHoje") == "Descanso" and "segura" in txt(g, "#jSeqMsg"); cabe(g, "320 início"); print_(g, "5-domingo-320"); g.click("#jCard"); cabe(g, "320 jornada")
     if PARTE in ("", "4"):
         # ilustrações: rotinas, treino ao vivo, editor, evolução e janela com a imagem grande
         ex = lambda n: {"nome": n, "unid": "reps", "descanso": 90, "nota": "", "sets": [{"tipo": "N", "alvo": 10, "kg": None}] * 2}
