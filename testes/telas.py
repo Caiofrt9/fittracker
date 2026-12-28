@@ -63,7 +63,7 @@ with sync_playwright() as p:
         # 2. treino ao vivo completo no meio do jogo
         g = abrir("2027-01-14", historico(dt.date(2027, 1, 14))); cabe(g, "início"); assert txt(g, "#jSeq") == "14" and "chegar a 15" in txt(g, "#jSeqMsg") and g.locator("#jSeqD .ok").count() == 7; print_(g, "2-inicio-em-jogo"); xp0 = txt(g, "#gXp") if g.is_visible("#gXp") else None
         assert g.locator("#hWeek .faltou").count() == 0
-        g.click("#jCard"); cabe(g, "jornada"); print_(g, "3-jornada")
+        g.click("#jCard"); cabe(g, "jornada"); assert g.locator("#gCh .carta").count() == 12 and g.locator("#gCh .agora").count() + g.locator("#gCh .ok").count() >= 1; print_(g, "3-jornada")
         g.click("#tabs [data-tab=tabTreino]"); g.click("#hubVazio"); g.fill("#sNovo", "Barra pronada"); g.click("#sNovoGo")
         g.locator("#sExs .sx:not(.h) input").nth(1).fill("30"); g.click("#sExs .ck"); g.click("#sFinalizar"); g.wait_for_selector("#fest:not([hidden])"); assert "Recorde: Barra pronada" in txt(g, "#fItens"); print_(g, "fest-2", False); g.click("#fOk"); assert g.is_visible("#tabHome")
         # registro rápido (edição): sem ganho não comemora

@@ -206,14 +206,21 @@
     $("jDes").hidden = !d;
     if (d) $("jDes").innerHTML = '<div class="row-between"><span><span class="lbl">Desafio da semana</span><br><b>' + d.texto + '</b></span><b class="num ' + (d.ok ? "good" : "") + '">' + (d.ok ? "✓ +" : "+") + d.xp + "</b></div>" + barra(d.v, d.alvo) + '<span class="small muted num">' + d.v + " de " + d.alvo + " " + d.u + "</span>";
     const c = j.chefe;
-    $("jChefe").hidden = !c; $("jChefe").classList.toggle("morto", !!c && c.derrotado);
-    if (c) $("jChefe").innerHTML = '<div class="chefe-l"><span class="chefe-ic" aria-hidden="true">' + c.icone + '</span><div><span class="lbl">Chefe do mês</span><h2>' + c.nome + '</h2><span class="small muted num">' + (c.derrotado ? "Derrotado! Você ganhou +" + c.xp + "." : "vida " + fmtN(c.resta) + " de " + fmtN(c.vida)) + "</span></div></div>" + (c.derrotado ? "" : barra(c.resta, c.vida) + '<span class="small muted">Cada ponto que você ganha tira 1 de vida. Prêmio: +' + c.xp + ".</span>");
+    $("jChefe").hidden = !c; $("jChefe").className = "card chefe" + (c && c.derrotado ? " morto" : c && c.furioso ? " furioso" : "");
+    if (c) $("jChefe").innerHTML = '<div class="chefe-pal"><img src="' + c.img + '" alt=""><q>' + c.fala + '</q></div><div class="chefe-txt"><span class="lbl">Chefe do mês' + (c.furioso ? ' · <b class="furia">furioso</b>' : "") + "</span><h2>" + c.nome + '</h2><p class="small muted">' + c.quem + "</p></div>" +
+      (c.derrotado ? '<b class="good">Derrotado! Você ganhou +' + c.xp + ".</b>" : barra(c.resta, c.vida) + '<div class="row-between small num"><span class="muted">vida ' + fmtN(c.resta) + " de " + fmtN(c.vida) + '</span><span class="muted">prêmio +' + c.xp + '</span></div><p class="fraco small"><b>Ponto fraco:</b> ' + c.fraqueza + " (dano em dobro)</p>");
 
     // Jornada
     $("gXp").textContent = fmtN(j.xp); $("gXpD").textContent = "nível " + j.nivel + " · " + j.titulo; $("gSeq").textContent = j.melhorSeq;
     $("gTit").innerHTML = Jogo.TITULOS.map(([n, nome]) => '<li class="' + (j.nivel >= n ? "ok" : "") + (nome === j.titulo ? " atual" : "") + '"><b>' + nome + '</b><span class="small num">nível ' + n + "</span></li>").join("");
     $("gConqN").textContent = j.conquistas.filter((x) => x.ok).length + " de " + j.conquistas.length;
     $("gConq").innerHTML = j.conquistas.map((x) => '<div class="medalha' + (x.ok ? " ok" : "") + '"><span class="med-ic" aria-hidden="true">' + x.icone + "</span><b>" + x.nome + '</b><span class="small muted">' + x.desc + "</span>" + (x.ok ? "" : '<span class="small muted num">' + fmtN(x.v) + "/" + fmtN(x.alvo) + "</span>") + "</div>").join("");
+    // coleção: só mostra quem já apareceu; os outros ficam em silhueta
+    $("gChN").textContent = new Set(j.derrotados).size + " de " + Jogo.CHEFES.length;
+    $("gCh").innerHTML = Jogo.CHEFES.map((x, i) => {
+      const venceu = j.derrotados.includes(x.id), agora = !!c && c.id === x.id, visto = venceu || agora;
+      return '<div class="carta' + (venceu ? " ok" : agora ? " agora" : "") + '"><img src="chefes/' + x.id + '.webp" alt="" loading="lazy"><b>' + (visto ? x.nome : "???") + '</b><span class="small muted">' + (venceu ? "derrotado" : agora ? "lutando agora" : MESES[i]) + "</span></div>";
+    }).join("");
     const ult = j.extrato.slice(-12).reverse();
     $("gExt").innerHTML = ult.length ? ult.map((e) => "<li><span>" + esc(e.nome) + '<br><span class="small muted num">' + fmtD(e.data) + '</span></span><b class="num good">+' + e.xp + "</b></li>").join("") : '<li class="empty">Marque um treino para ganhar os primeiros pontos.</li>';
     $("ajSom").checked = somLigado();

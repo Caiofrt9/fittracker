@@ -58,6 +58,18 @@ test("chefe: vida proporcional no 1º mês e recompensa única", () => {
   const j = calc(seguidos([1, 2, 3, 4]).map((t) => ({ ...t, series: Array.from({ length: 20 }, () => S("Flexão", 10)) })), dia(4));
   assert.equal(j.extrato.filter((e) => e.chave === "chefe:2026-12").length, 1); assert.ok(j.chefe.derrotado);
 });
+test("chefe: ponto fraco tira vida em dobro sem mudar os pontos; fica furioso na metade", () => {
+  const ini = "2027-01-04", d = (ts) => J.calcular({ treinos: ts, pesos: [], hoje: ini, inicio: ini, plan: PLAN }); // janeiro: fraco contra muay thai
+  const mt = d([T(ini, "mt")]), mu = d([T(ini, "mu")]), dano = (j) => j.chefe.vida - j.chefe.resta;
+  assert.equal(dano(mt), mt.xp + 50); assert.equal(dano(mu), mu.xp); assert.equal(mt.chefe.furioso, false); assert.equal(mt.chefe.fraqueza, "Muay thai");
+  const fim = "2026-12-31", f = J.calcular({ treinos: [T(fim, "mu")], pesos: [], hoje: fim, inicio: fim, plan: PLAN });
+  assert.ok(f.chefe.furioso || f.chefe.derrotado); assert.notEqual(f.chefe.fala, mt.chefe.fala);
+  assert.equal(new Set(J.CHEFES.map((c) => c.id)).size, 12); J.CHEFES.forEach((c) => assert.equal(c.falas.length, 3));
+});
+test("chefes: imagem existe, é leve e está no cache offline", () => {
+  const fs = require("fs"), p = require("path").join(__dirname, "../app/"), sw = fs.readFileSync(p + "sw.js", "utf8");
+  J.CHEFES.forEach((c) => { const t = fs.statSync(p + "chefes/" + c.id + ".webp").size; assert.ok(t > 3000 && t < 70000, c.id + " " + t); assert.ok(sw.includes('"' + c.id + '"')); });
+});
 test("níveis", () => {
   assert.equal(J.nivelDe(199).nivel, 1); assert.equal(J.nivelDe(200).nivel, 2); assert.equal(J.nivelDe(499).nivel, 2); assert.equal(J.nivelDe(500).nivel, 3); assert.equal(J.nivelDe(500).titulo, "Aprendiz");
 });

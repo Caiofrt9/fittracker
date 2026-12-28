@@ -6,8 +6,27 @@
   const XP = { treino: { mt: 50, mu: 50, ou: 30 }, plano: 20, serie: 3, tetoSeries: 60, recorde: 40, tetoRecordes: 3, pesagem: 15, missao: 20, bau: 30, desafio: 150, chefe: 300 };
   const MAX_ESCUDOS = 2;
   const TITULOS = [[1, "Iniciante"], [3, "Aprendiz"], [5, "Guerreiro"], [8, "Casca-grossa"], [12, "Lutador"], [16, "Veterano"], [20, "Mestre"], [25, "Campeão"], [30, "Lenda"]];
-  const CHEFES = [["Ressaca de Ano-Novo", "🥴"], ["Rei da Folia", "🎭"], ["Chuva na Hora do Treino", "⛈️"], ["Coelho do Chocolate", "🐰"], ["Sofá Gigante", "🛋️"], ["Rainha da Preguiça", "🦥"],
-    ["Cobertor de Chumbo", "🥶"], ["Soneca Infinita", "😴"], ["Mestre das Desculpas", "🤥"], ["Fantasma da Academia", "👻"], ["Rodízio Sem Fim", "🍕"], ["Peru da Ceia", "🦃"]];
+  // Chefes do mês (janeiro a dezembro): cada um é um motivo real para faltar ao treino.
+  // Imagem em chefes/<id>.webp. fraco = o que tira vida em dobro. falas = início, furioso (metade da vida) e derrotado.
+  const CHEFES = [
+    { id: "tempo", nome: "Kronos, o Ladrão de Horas", quem: "Rouba suas horas e jura que não sobrou tempo para treinar.", fraco: "mt", falas: ["Você não tem tempo para isso.", "Pare! Esses minutos eram meus!", "Então dava tempo mesmo..."] },
+    { id: "folia", nome: "Baronesa da Folia", quem: "Vive de noites viradas e treinos perdidos na manhã seguinte.", fraco: "mu", falas: ["Só mais uma festa, querido.", "Ninguém larga o meu baile!", "O bloco acabou para mim."] },
+    { id: "hidra", nome: "Hidra das Desculpas", quem: "Cada cabeça tem uma desculpa. Corte uma e nasce outra.", fraco: "missao", falas: ["Hoje não dá... amanhã, quem sabe?", "Está frio! Está quente! Está tarde!", "Fiquei sem desculpas."] },
+    { id: "guardiao", nome: "Yak, o Guardião do Templo", quem: "Gigante das lendas tailandesas. Só deixa passar quem treina de verdade.", fraco: "mt", falas: ["Mostre que merece entrar.", "Bons chutes. Agora lute a sério!", "Pode passar, guerreiro."] },
+    { id: "colosso", nome: "Colosso da Inércia", quem: "Pedra pura. Quanto mais você fica parado, mais pesado ele fica.", fraco: "series", falas: ["Fique... parado...", "Você está me rachando!", "Eu... me mexi?"] },
+    { id: "gelo", nome: "Rainha do Gelo", quem: "Congela sua vontade de sair de casa no inverno.", fraco: "mt", falas: ["Volte para a cama quentinha.", "Quanto suor! Está derretendo tudo!", "Virei uma poça."] },
+    { id: "kraken", nome: "Kraken do Sofá", quem: "Oito tentáculos, um controle remoto e só mais um episódio.", fraco: "mu", falas: ["Senta aqui. Só cinco minutinhos.", "Solte o meu tentáculo!", "Próximo episódio: minha derrota."] },
+    { id: "cao", nome: "Cérbero, o Cachorro Louco", quem: "Três cabeças: cansaço, sono e dor nas pernas. Solto todo agosto.", fraco: "series", falas: ["Grrr... você parece cansado.", "AU! AU! AU!", "Quem é um bom menino? Você."] },
+    { id: "sombra", nome: "Sua Sombra", quem: "É você, do jeito que era antes. Só perde para quem evolui.", fraco: "rec", falas: ["Você nunca vai me passar.", "Desde quando você ficou tão forte?", "Agora eu é que sigo você."] },
+    { id: "ceifador", nome: "Ceifador de Sequências", quem: "Vem apagar a sua chama. Um dia perdido é tudo o que ele quer.", fraco: "mult", falas: ["Que chama bonita. Seria uma pena...", "Por que ela não apaga?!", "Essa chama não era para mim."] },
+    { id: "gravidade", nome: "Dragão da Gravidade", quem: "Pendura toneladas em você a cada subida na barra.", fraco: "series", falas: ["Tudo que sobe, eu derrubo.", "Impossível! Você continua subindo!", "Você ficou leve demais para mim."] },
+    { id: "ceia", nome: "Glutão, o Rei da Ceia", quem: "Reina entre a ceia e a sobremesa. Quer você no trono ao lado.", fraco: "missao", falas: ["Só mais um prato. As festas nem acabaram!", "Largue esse halter e volte para a mesa!", "Aceito... a conta."] }
+  ];
+  // Fraquezas: qual ponto ganho conta em dobro no dano (os seus pontos não mudam)
+  const FRACO = {
+    mt: ["Muay thai", (k) => /^treino:.*mt$/.test(k)], mu: ["Musculação", (k) => /^treino:.*mu$/.test(k)], series: ["Séries anotadas", (k) => k.startsWith("series:")],
+    rec: ["Recordes", (k) => k.startsWith("rec:")], missao: ["Missões do dia", (k) => k.startsWith("missao:")], mult: ["Bônus de sequência", (k) => k.startsWith("mult:")]
+  };
 
   const pad = (n) => String(n).padStart(2, "0");
   const iso = (d) => d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
@@ -80,7 +99,8 @@
   function chefeDe(ym, inicio) {
     const [y, m] = ym.split("-").map(Number), dias = new Date(y, m, 0).getDate();
     const de = inicio.slice(0, 7) === ym ? Number(inicio.slice(8)) : 1;
-    return { ym, nome: CHEFES[m - 1][0], icone: CHEFES[m - 1][1], vida: Math.max(200, Math.round(((dias - de + 1) * 100) / 50) * 50) };
+    const c = CHEFES[m - 1];
+    return { ...c, ym, img: "chefes/" + c.id + ".webp", fraqueza: FRACO[c.fraco][0], vida: Math.max(200, Math.round(((dias - de + 1) * 100) / 50) * 50) };
   }
 
   const CONQ = [
@@ -102,7 +122,8 @@
     const ac = { treinos: 0, mt: 0, series: 0, recordes: 0, melhorSeq: 0, semanasPerfeitas: 0, semanasPeso: 0, chefes: 0 };
     let xp = 0, seq = 0, escudos = 1, semana = null, mes = null, missoes = [], hojeMult = 1;
     const congelados = [], semanas = {};
-    const dar = (chave, data, nome, v) => { extrato.push({ chave, data, nome, xp: v }); xp += v; mes.dano += v; };
+    const dar = (chave, data, nome, v) => { extrato.push({ chave, data, nome, xp: v }); xp += v; mes.dano += FRACO[mes.fraco][1](chave) ? v * 2 : v; };
+    const derrotados = [];
 
     // melhores marcas; o que veio antes do jogo serve de base para os recordes
     const marca = {};
@@ -161,7 +182,7 @@
       if (!semana.ok && d.v(semana) >= d.alvo) { semana.ok = true; dar("desafio:" + dom, s, "Desafio da semana", XP.desafio); }
 
       // chefe do mês: cada ponto ganho no mês é dano
-      if (!mes.derrotado && mes.dano >= mes.vida) { mes.derrotado = true; ac.chefes++; dar("chefe:" + ym, s, "Derrotou: " + mes.nome, XP.chefe); }
+      if (!mes.derrotado && mes.dano >= mes.vida) { mes.derrotado = true; ac.chefes++; derrotados.push(mes.id); dar("chefe:" + ym, s, "Derrotou: " + mes.nome, XP.chefe); }
       if (s === hoje) hojeMult = multDe(ts.length ? seq : seq + 1);
     }
 
@@ -169,7 +190,9 @@
     return {
       xp, ...nivelDe(xp), extrato, seq, melhorSeq: ac.melhorSeq, escudos, maxEscudos: MAX_ESCUDOS, congelados, mult: multDe(seq), hojeMult, proxMult: proxMult(seq), missoes, bau: XP.bau,
       desafio: d && { texto: d.t, v: Math.min(d.v(semana), d.alvo), alvo: d.alvo, u: d.u, ok: semana.ok, xp: XP.desafio },
-      chefe: mes && { nome: mes.nome, icone: mes.icone, vida: mes.vida, resta: Math.max(0, mes.vida - mes.dano), derrotado: mes.derrotado, xp: XP.chefe },
+      chefe: mes && { id: mes.id, nome: mes.nome, quem: mes.quem, img: mes.img, fraqueza: mes.fraqueza, vida: mes.vida, resta: Math.max(0, mes.vida - mes.dano), derrotado: mes.derrotado, xp: XP.chefe,
+        furioso: !mes.derrotado && mes.dano >= mes.vida / 2, fala: mes.falas[mes.derrotado ? 2 : mes.dano >= mes.vida / 2 ? 1 : 0] },
+      derrotados,
       conquistas: CONQ.map(([id, nome, desc, icone, f, alvo]) => ({ id, nome, desc, icone, v: Math.min(f(ac), alvo), alvo, ok: f(ac) >= alvo }))
     };
   }
@@ -185,6 +208,6 @@
   // Pontos garantidos ao marcar o treino previsto com um toque
   const valorTreino = (tipo, noPlano, mult) => { const b = XP.treino[tipo] + (noPlano ? XP.plano : 0); return b + Math.round(b * (mult - 1)); };
 
-  const Jogo = { calcular, ganhos, nivelDe, multDe, missoesDoDia, chefeDe, desafioDe, valorTreino, TITULOS, XP };
+  const Jogo = { calcular, ganhos, nivelDe, multDe, missoesDoDia, chefeDe, desafioDe, valorTreino, TITULOS, CHEFES, XP };
   if (typeof module !== "undefined") module.exports = Jogo; else raiz.Jogo = Jogo;
 })(typeof window !== "undefined" ? window : globalThis);

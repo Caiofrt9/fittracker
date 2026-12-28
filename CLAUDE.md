@@ -17,6 +17,7 @@ App pessoal do Caio no iPhone pra registrar treinos (muay thai e musculação em
 - As regras ficam em `app/jogo.js`, sem tela e sem banco: tudo é **calculado** a partir de `treinos`, `series` e `pesagens`. Não gravar pontos no banco.
 - `jogoInicio` em `app/config.js` é o dia zero. Treinos anteriores só servem de base para recordes.
 - Peso nunca vale pontos pelo número, só pelo registro (1 por semana).
+- Chefes: `CHEFES` em `app/jogo.js` (um por mês, imagem `app/chefes/<id>.webp`, ponto fraco com dano em dobro, 3 falas). O dano em dobro nunca muda os pontos.
 - Ao mudar regras: `node --test testes/`.
 
 ## Ilustrações dos exercícios
