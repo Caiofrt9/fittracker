@@ -46,6 +46,8 @@
     }
     return;
   }
+  let recuperando = /type=recovery/.test(location.hash); // veio do link "Esqueci a senha"
+  const linkVencido = /error_code=/.test(location.hash);
   sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey, { auth: { persistSession: true, autoRefreshToken: true } });
 
   if ("serviceWorker" in navigator) {
@@ -56,7 +58,8 @@
   }
 
   sb.auth.getSession().then(({ data }) => onSession(data.session));
-  sb.auth.onAuthStateChange((_e, session) => onSession(session));
+  sb.auth.onAuthStateChange((e, session) => { if (e === "PASSWORD_RECOVERY") recuperando = true; onSession(session); if (user && recuperando) pedirSenhaNova(); });
+  if (linkVencido) { $("aMsg").className = "msg err"; $("aMsg").textContent = "Esse link venceu ou já foi usado. Toque em Esqueci a senha para receber outro."; }
 
   function onSession(session) {
     const u = session ? session.user : null;
@@ -64,7 +67,7 @@
     user = u;
     $("vAuth").hidden = !!user;
     $("vApp").hidden = !user;
-    if (user) { $("ajEmail").textContent = user.email; abrirGuardado(); loadAll(); }
+    if (user) { $("ajEmail").textContent = user.email; $("nEmail").value = user.email; abrirGuardado(); loadAll(); }
   }
 
   // ---------- login ----------
@@ -72,6 +75,7 @@
     authMode = b.dataset.m;
     document.querySelectorAll("#authTabs button").forEach((x) => x.setAttribute("aria-pressed", x === b ? "true" : "false"));
     $("aGo").textContent = authMode === "in" ? "Entrar" : "Criar conta";
+    $("aEsqueci").hidden = authMode !== "in";
     $("aPass").autocomplete = authMode === "in" ? "current-password" : "new-password";
     $("aMsg").textContent = "";
   }));
@@ -99,6 +103,30 @@
         "Não deu certo: " + t;
     }
     $("aGo").disabled = false;
+  });
+  // ---------- senha ----------
+  $("aEsqueci").addEventListener("click", async () => {
+    const m = $("aMsg"), email = $("aEmail").value.trim(); m.className = "msg";
+    if (!email || !$("aEmail").checkValidity()) { m.className = "msg err"; m.textContent = "Escreva seu e-mail acima e toque de novo."; $("aEmail").focus(); return; }
+    const b = $("aEsqueci"); b.disabled = true;
+    const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
+    b.disabled = false; m.className = error ? "msg err" : "msg";
+    m.textContent = !error ? "Se esse e-mail tiver conta, o link chega em alguns minutos. Olhe também o spam." : error.status === 429 ? "Muitos pedidos seguidos. Espere um pouco e tente de novo." : "Não deu certo: " + error.message;
+  });
+  function pedirSenhaNova() { recuperando = false; history.replaceState(null, "", location.pathname); go("tabAj"); $("nMsg").className = "msg"; $("nMsg").textContent = "Crie sua senha nova aqui."; $("nSenha").focus(); }
+  $("fSenha").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const m = $("nMsg"), s = $("nSenha").value; m.className = "msg err";
+    if (s !== $("nSenha2").value) { m.textContent = "As duas senhas estão diferentes."; return; }
+    $("nGo").disabled = true;
+    const { error } = await sb.auth.updateUser({ password: s });
+    $("nGo").disabled = false;
+    if (error) {
+      m.textContent = error.code === "same_password" ? "Essa já é a sua senha atual." : error.code === "weak_password" ? "Senha fraca. Use uma maior ou misture letras e números." :
+        /reauth|session/i.test((error.code || "") + error.message) ? "Por segurança, saia e use Esqueci a senha na tela de entrada." : "Não salvou: " + error.message;
+      return;
+    }
+    $("fSenha").reset(); $("nEmail").value = user.email; m.className = "msg"; m.textContent = "Senha trocada. Use a nova nas próximas vezes.";
   });
   $("ajSair").addEventListener("click", async () => { await sb.auth.signOut(); try { localStorage.removeItem("ft_dados"); } catch (e) {} user = null; carregou = false; $("vApp").hidden = true; $("vAuth").hidden = false; });
 

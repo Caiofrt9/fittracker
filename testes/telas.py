@@ -23,7 +23,7 @@ def historico(ate):
 
 with sync_playwright() as p:
     nav = p.chromium.launch(channel="chrome"); erros = []
-    def abrir(quando, banco=None, largura=390, calmo=False):
+    def abrir(quando, banco=None, largura=390, calmo=False, antes="", tela="#vApp"):
         c = nav.new_context(viewport={"width": largura, "height": 844}, device_scale_factor=2, service_workers="block", timezone_id="America/Sao_Paulo", locale="pt-BR", reduced_motion="reduce" if calmo else "no-preference")
         def rota(r):
             u = r.request.url
@@ -36,7 +36,8 @@ with sync_playwright() as p:
         g.on("pageerror", lambda e: erros.append(str(e))); g.on("console", lambda m: erros.append(m.text) if m.type == "error" else None)
         g.clock.install(time=dt.datetime.fromisoformat(quando + "T18:00:00-03:00"))
         if banco: g.add_init_script("window.BANCO=" + json.dumps(banco))
-        g.goto("http://app.test/"); g.wait_for_selector("#vApp:not([hidden])"); g.clock.run_for(300); return g
+        if antes: g.add_init_script(antes)
+        g.goto("http://app.test/"); g.wait_for_selector(tela + ":not([hidden])"); g.clock.run_for(300); return g
     def print_(g, nome, inteira=True): g.clock.run_for(3500) if nome.startswith("fest") else None; g.wait_for_timeout(400); g.screenshot(path=SAIDA / (nome + ".png"), full_page=inteira, timeout=30000)
     def cabe(g, onde): assert g.evaluate("document.documentElement.scrollWidth<=innerWidth"), "transbordou: " + onde
     txt = lambda g, s: g.inner_text(s)
@@ -73,6 +74,10 @@ with sync_playwright() as p:
     if PARTE in ("", "3"):
         # semana com escudo usado
         g = abrir("2027-01-07", historico(dt.date(2027, 1, 7))); assert g.locator("#hWeek .coberto").count() == 1, "escudo não apareceu"
+        # senha: esqueci, link do e-mail e troca em Ajustes
+        g = abrir("2026-12-28", antes="window.SEMLOGIN=1", tela="#vAuth"); g.click("#aEsqueci"); assert "Escreva seu e-mail" in txt(g, "#aMsg"); g.fill("#aEmail", "teste@exemplo.com"); g.click("#aEsqueci"); g.wait_for_function("window.PEDIU"); assert g.evaluate("PEDIU") == ["teste@exemplo.com", "http://app.test/"]; assert "link chega" in txt(g, "#aMsg"); print_(g, "12-esqueci")
+        g = abrir("2026-12-28", antes="window.RECUPERAR=1"); g.wait_for_selector("#tabAj:not([hidden])"); assert "senha nova" in txt(g, "#nMsg"); g.fill("#nSenha", "teste-123"); g.fill("#nSenha2", "teste-124"); g.click("#nGo"); assert "diferentes" in txt(g, "#nMsg") and not g.evaluate("window.SENHA")
+        g.evaluate("window.ERRO_SENHA={code:'same_password',message:'x'}"); g.fill("#nSenha2", "teste-123"); g.click("#nGo"); g.wait_for_function("window.SENHA"); g.wait_for_timeout(100); assert "atual" in txt(g, "#nMsg"); g.evaluate("window.ERRO_SENHA=null"); g.click("#nGo"); g.wait_for_timeout(200); assert "Senha trocada" in txt(g, "#nMsg") and g.input_value("#nSenha") == ""; cabe(g, "senha"); print_(g, "13-trocar-senha")
         # domingo, tela estreita, animação reduzida
         g = abrir("2027-01-17", historico(dt.date(2027, 1, 17)), 320, True); assert txt(g, "#hHoje") == "Descanso" and "segura" in txt(g, "#jSeqMsg"); cabe(g, "320 início"); print_(g, "5-domingo-320"); g.click("#jCard"); cabe(g, "320 jornada")
         # domingo é folga: nunca aparece como falta no calendário

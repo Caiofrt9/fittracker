@@ -40,6 +40,7 @@
         <label><span class="lbl">E-mail</span><input id="aEmail" type="email" autocomplete="email" required></label>
         <label><span class="lbl">Senha</span><input id="aPass" type="password" autocomplete="current-password" minlength="6" required></label>
         <button class="go" id="aGo" type="submit">Entrar</button>
+        <button class="link" id="aEsqueci" type="button">Esqueci a senha</button>
         <p class="msg" id="aMsg" role="status"></p>
       </form>
     </div>
@@ -260,6 +261,14 @@
           <p id="ajEmail"></p>
           <button class="ghost" id="ajSair" type="button">Sair</button>
         </div>
+        <form class="card form" id="fSenha">
+          <h2>Trocar senha</h2>
+          <input type="email" id="nEmail" autocomplete="username" readonly hidden>
+          <label><span class="lbl">Senha nova (mínimo 6 caracteres)</span><input type="password" id="nSenha" autocomplete="new-password" minlength="6" required></label>
+          <label><span class="lbl">Repita a senha nova</span><input type="password" id="nSenha2" autocomplete="new-password" minlength="6" required></label>
+          <button class="go" type="submit" id="nGo">Salvar senha nova</button>
+          <p class="msg" id="nMsg" role="status"></p>
+        </form>
         <div class="card">
           <label class="liga"><span><b>Som ao ganhar pontos</b><span class="small muted">Toca quando você marca um treino.</span></span><input type="checkbox" id="ajSom"></label>
         </div>

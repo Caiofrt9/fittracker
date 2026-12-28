@@ -21,6 +21,7 @@
     };
     return q;
   }
-  const session = { user: { id: "u", email: "teste@exemplo.com" } };
-  window.supabase = { createClient: () => ({ from: Q, auth: { getSession: async () => ({ data: { session } }), onAuthStateChange() {}, signOut: async () => {} } }) };
+  const session = window.SEMLOGIN ? null : { user: { id: "u", email: "teste@exemplo.com" } };
+  window.supabase = { createClient: () => ({ from: Q, auth: { getSession: async () => ({ data: { session } }), onAuthStateChange(f) { if (window.RECUPERAR) setTimeout(() => f("PASSWORD_RECOVERY", session)); },
+    updateUser: async (d) => { window.SENHA = d.password; return { error: window.ERRO_SENHA || null }; }, resetPasswordForEmail: async (e, o) => { window.PEDIU = [e, o.redirectTo]; return { error: null }; }, signOut: async () => {} } }) };
 })();
