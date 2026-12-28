@@ -1,7 +1,8 @@
 // Guarda os arquivos do app para abrir rápido; os dados sempre vêm do Supabase.
-const CACHE = "fittracker-v8";
-const SHELL = ["./", "index.html", "styles.css", "jogo.js", "app.js", "config.js", "manifest.webmanifest", "icons/icon-180.png", "icons/icon-192.png",
-  "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"];
+const CACHE = "fittracker-v9";
+const SHELL = ["./", "index.html", "styles.css", "jogo.js", "exercicios.js", "app.js", "config.js", "manifest.webmanifest", "icons/icon-180.png", "icons/icon-192.png",
+  "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"]
+  .concat(["barra-pronada", "barra-supinada", "negativa-na-barra", "barra-escapular", "remada-nas-argolas", "remada-argola-aberta", "face-pull", "dead-hang", "rosca-direta", "flexao", "flexao-aberta", "flexao-diamante", "mergulho-nas-argolas", "prancha", "agachamento", "passada", "agachamento-bulgaro"].map((n) => "exercicios/" + n + ".webp"));
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));

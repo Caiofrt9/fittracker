@@ -415,3 +415,20 @@ main{padding-bottom:calc(120px + env(safe-area-inset-bottom,0px))}
   .fest-topo{animation:pula .45s cubic-bezier(.2,1.6,.4,1) both} @keyframes pula{from{transform:scale(.5);opacity:0}}
   .fest-itens li{animation:fmUp .3s ease-out both;animation-delay:calc(var(--i)*70ms + .2s)}
 }
+
+/* ---------- ILUSTRAÇÕES DOS EXERCÍCIOS ---------- */
+.ex-n{flex:1;min-width:0;overflow-wrap:anywhere}
+.fig{flex:none;width:56px;height:56px;padding:0;border:1px solid var(--line);border-radius:14px;background:#000;overflow:hidden}
+.fig img{display:block;width:100%;height:100%;object-fit:cover}
+.figs{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none} .figs:empty,#xFig:empty{display:none}
+.chips .com-fig{display:inline-flex;align-items:center;gap:8px;padding:4px 14px 4px 4px;text-align:left}
+.com-fig img{flex:none;border-radius:50%;background:#000;object-fit:cover}
+.fig-g{display:block;width:100%;height:auto;max-height:56vh;object-fit:contain;border-radius:var(--r-sm);background:#000}
+.fig-m{margin:0;display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.fig-m dt{display:flex;align-items:center;gap:6px;font-size:.8rem;font-weight:600;color:var(--muted)}
+.fig-m dd{margin:2px 0 0;font-weight:600}
+.fig-m i{width:10px;height:10px;border-radius:50%;background:#7d9455} .fig-m i.alvo{background:var(--blue)}
+/* editor e registro rápido têm mais botões: ficam na linha de baixo para o nome não quebrar */
+#rExs .ex-h,#tExs .ex-h{flex-wrap:wrap}
+#rExs .ex-n,#tExs .ex-n{flex-basis:calc(100% - 72px)}
+#rExs .ex-tools,#tExs .ex-h>.unit{flex-basis:100%;justify-content:flex-end;align-items:center}

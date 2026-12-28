@@ -383,10 +383,30 @@
     const lista = EXS.map((e) => e.n);
     usados.forEach((n) => { if (!lista.includes(n)) lista.push(n); });
     lista.forEach((n) => {
-      const b = document.createElement("button"); b.type = "button"; b.textContent = "+ " + n;
+      const b = chipEx(n);
       b.onclick = () => addEx(n); c.appendChild(b);
     });
   }
+  // Miniatura do exercício (toque abre a imagem grande). Sem ilustração, não mostra nada.
+  function fig(nome) {
+    const e = Exercicios.achar(nome); if (!e) return "";
+    return '<button type="button" class="fig" data-fig="' + esc(nome) + '" aria-label="Ver ilustração: ' + esc(nome) + '"><img src="' + e.img + '" alt="" width="56" height="56"></button>';
+  }
+  function chipEx(nome) {
+    const e = Exercicios.achar(nome), b = document.createElement("button"); b.type = "button";
+    b.innerHTML = (e ? '<img src="' + e.img + '" alt="" width="34" height="34">' : "") + "<span>+ " + esc(nome) + "</span>";
+    if (e) b.className = "com-fig"; return b;
+  }
+  function verFig(nome) {
+    const e = Exercicios.achar(nome); if (!e) return;
+    $("figT").textContent = nome; $("figImg").src = e.img; $("figImg").alt = nome + ". Músculo alvo: " + e.alvo;
+    $("figAlvo").textContent = e.alvo; $("figAjuda").textContent = e.ajuda;
+    $("figBg").hidden = $("figS").hidden = false; $("figFechar").focus();
+  }
+  function fecharFig() { $("figBg").hidden = $("figS").hidden = true; }
+  document.addEventListener("click", (ev) => { const b = ev.target.closest("[data-fig]"); if (b) verFig(b.dataset.fig); });
+  $("figBg").addEventListener("click", fecharFig); $("figFechar").addEventListener("click", fecharFig);
+  document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && !$("figS").hidden) fecharFig(); });
   function unidPadrao(n) { const e = EXS.find((x) => x.n === n); if (e) return e.u; for (const t of treinos) for (const s of t.series) if (s.exercicio === n) return s.segundos != null && s.reps == null ? "seg" : "reps"; return "reps"; }
   function addEx(nome) {
     nome = nome.trim(); if (!nome) return;
@@ -405,7 +425,7 @@
       const card = document.createElement("div"); card.className = "card ex";
       const rec = melhorReps(ex.nome);
       card.innerHTML =
-        '<div class="ex-h"><div><b>' + esc(ex.nome) + '</b>' + (rec && ex.unid === "reps" ? '<div class="small muted">recorde: ' + rec.v + " reps</div>" : "") + "</div>" +
+        '<div class="ex-h">' + fig(ex.nome) + '<div class="ex-n"><b>' + esc(ex.nome) + '</b>' + (rec && ex.unid === "reps" ? '<div class="small muted">recorde: ' + rec.v + " reps</div>" : "") + "</div>" +
         '<div class="unit"><button type="button" data-u="reps" aria-pressed="' + (ex.unid === "reps") + '">reps</button><button type="button" data-u="seg" aria-pressed="' + (ex.unid === "seg") + '">seg</button>' +
         '<button type="button" class="link danger" data-rm="1">remover</button></div></div>' +
         '<div class="set set-h muted"><span></span><span class="lbl">' + (ex.unid === "seg" ? "Segundos" : "Reps") + '</span><span class="lbl">Carga kg</span><span></span></div>';
@@ -602,6 +622,7 @@
     sel.disabled = false;
     if (!exSel || !nomes.includes(exSel)) exSel = nomes.includes("Barra pronada") ? "Barra pronada" : nomes[0];
     sel.innerHTML = nomes.map((n) => '<option value="' + esc(n) + '"' + (n === exSel ? " selected" : "") + ">" + esc(n) + "</option>").join("");
+    $("xFig").innerHTML = fig(exSel);
     const sess = [];
     treinos.forEach((t) => { const ss = t.series.filter((s) => s.exercicio === exSel); if (ss.length) sess.push({ data: t.data, ss }); });
     const seg = sess.some((x) => x.ss.some((s) => s.segundos != null && s.reps == null));
@@ -669,7 +690,7 @@
   }
   function chips(boxId, onPick) {
     const c = $(boxId); c.textContent = "";
-    exLista().forEach((n) => { const b = document.createElement("button"); b.type = "button"; b.textContent = "+ " + n; b.onclick = () => onPick(n); c.appendChild(b); });
+    exLista().forEach((n) => { const b = chipEx(n); b.onclick = () => onPick(n); c.appendChild(b); });
   }
   function descSelect(valor, onChange) {
     const w = document.createElement("label"); w.className = "rest-pick";
@@ -698,6 +719,7 @@
       const c = document.createElement("div"); c.className = "card rot";
       const series = exs.reduce((a, e) => a + (e.sets || []).length, 0);
       c.innerHTML = '<div class="rot-h"><b>' + esc(r.nome) + '</b><button type="button" class="link" data-ed="1">editar</button></div>' +
+        '<div class="figs">' + exs.map((e) => fig(e.nome)).join("") + "</div>" +
         "<p>" + esc(exs.map((e) => e.nome).join(" · ") || "sem exercícios") + "</p>" +
         '<span class="small muted">' + exs.length + " exercício" + (exs.length === 1 ? "" : "s") + " · " + series + " séries</span>";
       const go1 = document.createElement("button"); go1.type = "button"; go1.className = "go"; go1.textContent = "Iniciar rotina";
@@ -742,7 +764,7 @@
     if (!rotEdit.exercicios.length) { box.innerHTML = '<p class="empty">Adicione os exercícios da rotina abaixo.</p>'; return; }
     rotEdit.exercicios.forEach((ex, ei) => {
       const c = document.createElement("div"); c.className = "card ex";
-      c.innerHTML = '<div class="ex-h"><b>' + esc(ex.nome) + '</b><div class="ex-tools">' +
+      c.innerHTML = '<div class="ex-h">' + fig(ex.nome) + '<b class="ex-n">' + esc(ex.nome) + '</b><div class="ex-tools">' +
         '<button type="button" data-mv="-1" aria-label="Subir">↑</button><button type="button" data-mv="1" aria-label="Descer">↓</button>' +
         '<span class="unit"><button type="button" data-u="reps" aria-pressed="' + (ex.unid === "reps") + '">reps</button><button type="button" data-u="seg" aria-pressed="' + (ex.unid === "seg") + '">seg</button></span>' +
         '<button type="button" class="danger" data-rm="1" aria-label="Remover exercício">✕</button></div></div>';
@@ -824,7 +846,7 @@
       const prev = anterior(ex.nome);
       const c = document.createElement("div"); c.className = "card ex";
       const rec = melhorReps(ex.nome);
-      c.innerHTML = '<div class="ex-h"><div><b>' + esc(ex.nome) + "</b>" + (rec && ex.unid === "reps" ? '<div class="small muted">recorde: ' + rec.v + " reps</div>" : "") + '</div><div class="ex-tools">' +
+      c.innerHTML = '<div class="ex-h">' + fig(ex.nome) + '<div class="ex-n"><b>' + esc(ex.nome) + "</b>" + (rec && ex.unid === "reps" ? '<div class="small muted">recorde: ' + rec.v + " reps</div>" : "") + '</div><div class="ex-tools">' +
         '<button type="button" data-mv="-1" aria-label="Subir">↑</button><button type="button" data-mv="1" aria-label="Descer">↓</button>' +
         '<button type="button" class="danger" data-rm="1" aria-label="Remover exercício">✕</button></div></div>' +
         (ex.nota ? '<p class="small muted">' + esc(ex.nota) + "</p>" : "");

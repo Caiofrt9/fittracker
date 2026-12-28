@@ -238,7 +238,7 @@
         </div>
         <div id="eEx" hidden>
           <div class="card form">
-            <label><span class="lbl">Exercício</span><select id="xSel"></select></label>
+            <div class="ex-h"><span id="xFig"></span><label class="ex-n"><span class="lbl">Exercício</span><select id="xSel"></select></label></div>
           </div>
           <div class="stats" id="xStats"></div>
           <div class="card"><h2 id="xChartT">Melhor série por treino</h2><div class="chart" id="xChart"></div></div>
@@ -290,6 +290,14 @@
     </div>
   </div>
   <button type="button" class="sessbanner" id="sessBanner" hidden>Treino em andamento · <b class="num" id="sessBannerT">0:00</b> · voltar</button>
+  <div class="sheet-bg" id="figBg" hidden></div>
+  <div class="sheet" id="figS" role="dialog" aria-modal="true" aria-labelledby="figT" hidden>
+    <div class="sheet-grip"></div>
+    <div class="row-between"><h2 id="figT"></h2><button type="button" class="link" id="figFechar">Fechar</button></div>
+    <img class="fig-g" id="figImg" alt="" width="640" height="640">
+    <dl class="fig-m"><div><dt><i class="alvo"></i>Músculo alvo</dt><dd id="figAlvo"></dd></div><div><dt><i></i>Também ajuda</dt><dd id="figAjuda"></dd></div></dl>
+  </div>
+
   <div class="sheet-bg" id="mkBg" hidden></div>
   <div class="sheet" id="mk" role="dialog" aria-modal="true" aria-labelledby="mkTitulo" hidden>
     <div class="sheet-grip"></div>
@@ -328,6 +336,7 @@
   <script src="config.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
   <script src="jogo.js"></script>
+  <script src="exercicios.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

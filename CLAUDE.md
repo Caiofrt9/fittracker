@@ -19,6 +19,11 @@ App pessoal do Caio no iPhone pra registrar treinos (muay thai e musculação em
 - Peso nunca vale pontos pelo número, só pelo registro (1 por semana).
 - Ao mudar regras: `node --test testes/`.
 
+## Ilustrações dos exercícios
+- `app/exercicios.js` liga o nome do exercício (e apelidos) à imagem `app/exercicios/<id>.webp` e aos músculos. Sem ilustração, o app não mostra nada.
+- Verde forte = músculo alvo, verde apagado = ajuda. Fundo preto, igual ao app.
+- Para criar uma nova (`ferramentas/ilustracoes/`): postura e músculos em `boneco.py` (gera cor, cinza e mapa), acabamento com `gerar.sh` no gerador de imagens local (sobre a versão cinza), cor com `pintar.py`. Conferir a postura no olho. Depois, incluir no `exercicios.js` e na lista do `sw.js`.
+
 ## Visual
 Mesmo estilo do MoneyTracker (app irmão), mas em **preto e azul**: fontes Bricolage Grotesque e Figtree, cartões arredondados, cartão de destaque escuro e modo escuro automático. Azul é musculação e a cor do app, dourado é muay thai, vermelho é dia sem treino.
 

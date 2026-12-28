@@ -1,10 +1,10 @@
 # Testa o app no Chrome com banco falso e tira prints (390x844).
-# uv run --no-project --with playwright python testes/telas.py PASTA_DOS_PRINTS [parte 1, 2 ou 3; sem parte roda tudo]
+# uv run --no-project --with playwright python testes/telas.py PASTA_DOS_PRINTS [parte 1, 2, 3 ou 4; sem parte roda tudo]
 import sys, json, pathlib, datetime as dt
 from playwright.sync_api import sync_playwright
 RAIZ = pathlib.Path(__file__).resolve().parent.parent; SAIDA = pathlib.Path(sys.argv[1]); SAIDA.mkdir(parents=True, exist_ok=True)
 PARTE = sys.argv[2] if len(sys.argv) > 2 else ""
-MIME = {".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".png": "image/png", ".webmanifest": "application/json"}
+MIME = {".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".png": "image/png", ".webp": "image/webp", ".webmanifest": "application/json"}
 PLAN = {0: "mt", 2: "mt", 4: "mt", 1: "mu", 3: "mu", 5: "mu"}  # weekday() do Python: 0 = segunda
 
 def historico(ate):
@@ -30,7 +30,7 @@ with sync_playwright() as p:
             if "supabase.min.js" in u: return r.fulfill(body=(RAIZ / "testes/banco-falso.js").read_text("utf-8"), content_type="text/javascript")
             if u.startswith("http://app.test/"):
                 f = RAIZ / "app" / (u.split("app.test/")[1].split("?")[0] or "index.html")
-                return r.fulfill(body=f.read_bytes(), content_type=MIME[f.suffix] + ("; charset=utf-8" if f.suffix != ".png" else "")) if f.exists() else r.fulfill(status=404)
+                return r.fulfill(body=f.read_bytes(), content_type=MIME[f.suffix] + ("; charset=utf-8" if f.suffix not in (".png", ".webp") else "")) if f.exists() else r.fulfill(status=404)
             return r.continue_() if "fonts.g" in u else r.abort()
         c.route("**/*", rota); g = c.new_page(); g.set_default_timeout(5000)
         g.on("pageerror", lambda e: erros.append(str(e))); g.on("console", lambda m: erros.append(m.text) if m.type == "error" else None)
@@ -71,4 +71,15 @@ with sync_playwright() as p:
         g = abrir("2027-01-07", historico(dt.date(2027, 1, 7))); assert g.locator("#hWeek .coberto").count() == 1, "escudo não apareceu"
         # domingo, tela estreita, animação reduzida
         g = abrir("2027-01-17", historico(dt.date(2027, 1, 17)), 320, True); assert txt(g, "#hHoje") == "Descanso"; cabe(g, "320 início"); print_(g, "5-domingo-320"); g.click("#jCard"); cabe(g, "320 jornada")
+    if PARTE in ("", "4"):
+        # ilustrações: rotinas, treino ao vivo, editor, evolução e janela com a imagem grande
+        ex = lambda n: {"nome": n, "unid": "reps", "descanso": 90, "nota": "", "sets": [{"tipo": "N", "alvo": 10, "kg": None}] * 2}
+        for larg in (390, 320):
+            b = historico(dt.date(2027, 1, 14)); b["rotinas"] = [{"id": "r1", "nome": "Treino de Costa", "ordem": 0, "exercicios": [ex("Barra supinada"), ex("Treino argolas"), ex("Remada argola aberta")]}, {"id": "r2", "nome": "Treino de Flexão", "ordem": 1, "exercicios": [ex("Flexão"), ex("Flexão Aberta"), ex("Flexão Diamante")]}, {"id": "r3", "nome": "Treino de Perna", "ordem": 2, "exercicios": [ex("Agachamento"), ex("Passada"), ex("Agachamento Búlgaro")]}]
+            g = abrir("2027-01-14", b, larg); g.click("#tabs [data-tab=tabTreino]"); g.wait_for_timeout(300); assert g.locator(".rot .fig").count() == 8; cabe(g, "rotinas"); print_(g, f"6-rotinas-{larg}")
+            g.locator(".rot .go").nth(0).click(); assert g.locator("#sExs .fig").count() == 2 and g.locator("#sExs .ex").count() == 3; cabe(g, "ao vivo"); print_(g, f"7-ao-vivo-{larg}")
+            g.locator("#sExs .fig").nth(0).click(); assert txt(g, "#figT") == "Barra supinada" and "bíceps" in txt(g, "#figAlvo"); g.wait_for_function("figImg.complete&&figImg.naturalWidth>0"); cabe(g, "imagem grande"); print_(g, f"8-imagem-{larg}", False)
+            g.keyboard.press("Escape"); assert g.is_hidden("#figS"); assert g.locator("#sChips img").count() >= 12
+            assert g.evaluate("[...document.images].filter(i=>i.offsetParent).every(i=>i.complete&&i.naturalWidth)")
+        g = abrir("2027-01-14", b); g.click("#tabs [data-tab=tabTreino]"); g.locator(".rot [data-ed]").nth(2).click(); assert g.locator("#rExs .fig").count() == 3; cabe(g, "editor"); print_(g, "9-editor"); g.click("#rCancelar"); g.click("#hubManual"); g.locator("#tTipo [data-t=mu]").click(); g.locator("#tChips button", has_text="Mergulho nas argolas").click(); assert g.locator("#tExs .fig").count() == 1; cabe(g, "registro rápido"); print_(g, "10-registro")
     print("erros de console:", erros); assert not erros; print("OK")
