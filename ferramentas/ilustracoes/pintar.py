@@ -16,5 +16,6 @@ for f in sorted(pathlib.Path("fim").glob("*.png")):
     res=im*(1-a*.95-b*.80)+tinta((.56,.98,.04),1.12)*a*.95+tinta((.50,.62,.30),1.0)*b*.80
     # enquadra o corpo num quadrado, com folga
     ys,xs=np.where((np.asarray(mp).max(2)>100)|((lum>.35) if f.stem.startswith(("flexao","prancha")) else False)); w=xs.max()-xs.min(); h=ys.max()-ys.min(); l=int(min(T,max(w,h)*1.14))
+    if f.stem.startswith("capa"): Image.fromarray((np.clip(res,0,1)*255).astype("uint8")).save(out/f.name); continue
     x=int(np.clip((xs.max()+xs.min()-l)/2,0,T-l)); y=int(np.clip((ys.max()+ys.min()-l)/2,0,T-l))
     Image.fromarray((np.clip(res,0,1)*255).astype("uint8")).crop((x,y,x+l,y+l)).resize((512,512),3).save(out/f.name)

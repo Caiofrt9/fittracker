@@ -716,14 +716,14 @@
     }
     rotinas.forEach((r) => {
       const exs = r.exercicios || [];
-      const c = document.createElement("div"); c.className = "card rot";
+      const capa = Exercicios.capa(r.nome, exs.map((e) => e.nome));
+      const c = document.createElement("div"); c.className = "card rot" + (capa ? " tem-capa" : "");
       const series = exs.reduce((a, e) => a + (e.sets || []).length, 0);
-      c.innerHTML = '<div class="rot-h"><b>' + esc(r.nome) + '</b><button type="button" class="link" data-ed="1">editar</button></div>' +
-        '<div class="figs">' + exs.map((e) => fig(e.nome)).join("") + "</div>" +
-        "<p>" + esc(exs.map((e) => e.nome).join(" · ") || "sem exercícios") + "</p>" +
-        '<span class="small muted">' + exs.length + " exercício" + (exs.length === 1 ? "" : "s") + " · " + series + " séries</span>";
+      c.innerHTML = (capa ? '<img class="rot-capa" src="' + capa + '" alt="">' : "") + '<div class="rot-txt"><b>' + esc(r.nome) + "</b><p>" + esc(exs.map((e) => e.nome).join(" · ") || "sem exercícios") + "</p>" +
+        '<span class="small muted">' + exs.length + " exercício" + (exs.length === 1 ? "" : "s") + " · " + series + " séries</span></div>" +
+        '<div class="rot-b"><button type="button" class="ghost" data-ed="1">Editar</button></div>';
       const go1 = document.createElement("button"); go1.type = "button"; go1.className = "go"; go1.textContent = "Iniciar rotina";
-      go1.onclick = () => iniciarSessao(r); c.appendChild(go1);
+      go1.onclick = () => iniciarSessao(r); c.querySelector(".rot-b").prepend(go1);
       c.querySelector("[data-ed]").onclick = () => abrirRotina(r);
       box.appendChild(c);
     });

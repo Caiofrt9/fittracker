@@ -112,6 +112,14 @@ def ex():
     E["passada"]=(corpo(V(0,.56,0),V(.06,1,0),V(1,0,0),par(.0,.66,.27),pp,par(-1,0,.4),[V(1,-.6,0),V(1,.4,0)],[V(.6,-1,0),V(1,-.2,0)],so=1,alvo=("quad","gluteo"),sec=("post",)),((0,.72,0),24,3,3.6))
     pb=[V(-.62,.50,-.10),V(.42,.09,.10)]
     E["agachamento-bulgaro"]=(corpo(V(-.05,.56,0),V(.22,1,0),V(1,-.2,0),par(.36,1.00,.04),pb,par(-.2,-1,.5),[V(1,-.9,0),V(1,.3,0)],[V(-1,-.15,0),V(1,-.2,0)],so=1,alvo=("quad","gluteo"),sec=("post",))+[["box",-.80,.22,0,.17,.22,.42]],((-.12,.72,0),24,4,3.7))
+    # capas das rotinas: grupo muscular em destaque, de perto
+    def pe(maos,cot,**k): return corpo(V(0,.96,0),V(0,1,0),V(1,0,0),maos,k.pop("pes",par(0,.09,.13)),cot,par(1,0,.1),par(1,-.2,.25),**k)
+    alto=[V(.06,1.74,-.40),V(.06,1.74,.40)]
+    E["capa-costas"]=(pe(alto,par(-.1,-.3,1),alvo=("dorsal","romb","trap"),sec=("ombpost",)),((0,1.36,0),-78,3,2.75))
+    E["capa-peito"]=(pe(par(.06,.98,.36),par(-.5,0,1),alvo=("peito",),sec=("ombro",)),((0,1.36,0),66,2,2.6))
+    E["capa-perna"]=(pe(par(.0,.96,.34),par(-.5,0,1),pes=[V(-.14,.09,-.15),V(.16,.09,.13)],alvo=("quad",),sec=("pant",)),((0,.56,0),58,2,2.9))
+    E["capa-braco"]=(pe(alto,par(-.1,-.3,1),alvo=("biceps","triceps"),sec=("anteb","ombro")),((0,1.42,0),74,2,2.75))
+    E["capa-abdomen"]=(pe(par(.06,.98,.36),par(-.5,0,1),alvo=("abd","obl"),sec=()),((0,1.24,0),70,2,2.4))
     return E
 FS="""#version 300 es
 precision highp float; precision highp int; uniform sampler2D D; uniform int N; uniform vec3 T,E; uniform vec4 X,Y; uniform float fl; uniform int modo,gl0; out vec4 o;

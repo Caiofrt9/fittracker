@@ -76,7 +76,7 @@ with sync_playwright() as p:
         ex = lambda n: {"nome": n, "unid": "reps", "descanso": 90, "nota": "", "sets": [{"tipo": "N", "alvo": 10, "kg": None}] * 2}
         for larg in (390, 320):
             b = historico(dt.date(2027, 1, 14)); b["rotinas"] = [{"id": "r1", "nome": "Treino de Costa", "ordem": 0, "exercicios": [ex("Barra supinada"), ex("Treino argolas"), ex("Remada argola aberta")]}, {"id": "r2", "nome": "Treino de Flexão", "ordem": 1, "exercicios": [ex("Flexão"), ex("Flexão Aberta"), ex("Flexão Diamante")]}, {"id": "r3", "nome": "Treino de Perna", "ordem": 2, "exercicios": [ex("Agachamento"), ex("Passada"), ex("Agachamento Búlgaro")]}]
-            g = abrir("2027-01-14", b, larg); g.click("#tabs [data-tab=tabTreino]"); g.wait_for_timeout(300); assert g.locator(".rot .fig").count() == 8; cabe(g, "rotinas"); print_(g, f"6-rotinas-{larg}")
+            g = abrir("2027-01-14", b, larg); g.click("#tabs [data-tab=tabTreino]"); g.wait_for_timeout(300); assert g.locator(".rot img").count() == 3 and g.locator(".rot-capa").nth(0).get_attribute("src") == "exercicios/capa-costas.webp"; cabe(g, "rotinas"); print_(g, f"6-rotinas-{larg}")
             g.locator(".rot .go").nth(0).click(); assert g.locator("#sExs .fig").count() == 2 and g.locator("#sExs .ex").count() == 3; cabe(g, "ao vivo"); print_(g, f"7-ao-vivo-{larg}")
             g.locator("#sExs .fig").nth(0).click(); assert txt(g, "#figT") == "Barra supinada" and "bíceps" in txt(g, "#figAlvo"); g.wait_for_function("figImg.complete&&figImg.naturalWidth>0"); cabe(g, "imagem grande"); print_(g, f"8-imagem-{larg}", False)
             g.keyboard.press("Escape"); assert g.is_hidden("#figS"); assert g.locator("#sChips img").count() >= 12

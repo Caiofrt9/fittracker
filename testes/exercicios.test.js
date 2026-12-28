@@ -15,5 +15,10 @@ test("acento, maiúscula e apelido não atrapalham; variações não se confunde
 test("desconhecido fica sem imagem", () => { ["Treino argolas", "", null, "constructor"].forEach((n) => assert.equal(E.achar(n), null)); });
 test("cada imagem existe, é leve e está no cache offline", () => {
   const sw = fs.readFileSync(path.join(app, "sw.js"), "utf8");
-  E.ids.forEach((i) => { const t = fs.statSync(path.join(app, "exercicios", i + ".webp")).size; assert.ok(t > 2000 && t < 60000, i + " " + t); assert.ok(sw.includes('"' + i + '"'), i); });
+  E.ids.concat(E.capas).forEach((i) => { const t = fs.statSync(path.join(app, "exercicios", i + ".webp")).size; assert.ok(t > 2000 && t < 60000, i + " " + t); assert.ok(sw.includes('"' + i + '"'), i); });
+});
+test("capa da rotina: nome manda, depois a maioria dos exercícios", () => {
+  const c = (n, e) => (E.capa(n, e) || "").replace(/.*capa-|\.webp/g, "");
+  assert.equal(c("Treino de Costa", []), "costas"); assert.equal(c("Treino de Flexão", []), "peito"); assert.equal(c("Treino de Perna", []), "perna"); assert.equal(c("Bíceps e ombro", []), "braco");
+  assert.equal(c("Treino A", ["Flexão", "Agachamento", "Passada"]), "perna"); assert.equal(E.capa("Treino B", ["Treino argolas"]), null); assert.equal(E.capa("Treino C"), null);
 });

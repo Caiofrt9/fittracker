@@ -420,7 +420,7 @@ main{padding-bottom:calc(120px + env(safe-area-inset-bottom,0px))}
 .ex-n{flex:1;min-width:0;overflow-wrap:anywhere}
 .fig{flex:none;width:56px;height:56px;padding:0;border:1px solid var(--line);border-radius:14px;background:#000;overflow:hidden}
 .fig img{display:block;width:100%;height:100%;object-fit:cover}
-.figs{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none} .figs:empty,#xFig:empty{display:none}
+#xFig:empty{display:none}
 .chips .com-fig{display:inline-flex;align-items:center;gap:8px;padding:4px 14px 4px 4px;text-align:left}
 .com-fig img{flex:none;border-radius:50%;background:#000;object-fit:cover}
 .fig-g{display:block;width:100%;height:auto;max-height:56vh;object-fit:contain;border-radius:var(--r-sm);background:#000}
@@ -432,3 +432,12 @@ main{padding-bottom:calc(120px + env(safe-area-inset-bottom,0px))}
 #rExs .ex-h,#tExs .ex-h{flex-wrap:wrap}
 #rExs .ex-n,#tExs .ex-n{flex-basis:calc(100% - 72px)}
 #rExs .ex-tools,#tExs .ex-h>.unit{flex-basis:100%;justify-content:flex-end;align-items:center}
+/* cartão da rotina: uma imagem só do músculo, saindo pela direita e sumindo no fundo */
+.rot{position:relative;overflow:hidden;gap:16px}
+.rot-txt{display:flex;flex-direction:column;gap:8px;position:relative;z-index:1}
+.rot-txt b{font-family:var(--display);font-size:1.3rem;line-height:1.15;letter-spacing:-.01em}
+.tem-capa .rot-txt{width:56%;min-height:142px;justify-content:center}
+.rot-capa{position:absolute;right:-26px;top:-6px;width:218px;height:218px;object-fit:cover;mix-blend-mode:lighten;pointer-events:none;
+  -webkit-mask-image:radial-gradient(closest-side,#000 62%,transparent);mask-image:radial-gradient(closest-side,#000 62%,transparent)}
+.rot-b{display:flex;gap:10px;position:relative;z-index:1} .rot-b .go{flex:1} .rot-b .ghost{background:#0a0a0a;padding-inline:20px}
+@media (max-width:359px){.rot-capa{width:180px;height:180px;right:-34px;top:6px}}

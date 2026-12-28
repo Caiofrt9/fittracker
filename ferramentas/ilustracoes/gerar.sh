@@ -5,6 +5,10 @@ for n in "$@"; do
   barra-pronada|negativa-na-barra) v="Pull-up. The figure is seen from BEHIND, camera behind the person: only the muscular back, back of the head without any face, buttocks and calves are visible; no chest, no abs.";;
   barra-escapular) v="Hanging from a bar with straight arms. The figure is seen from BEHIND, camera behind the person: only the muscular back, back of the head without any face, buttocks and calves are visible; no chest, no abs.";;
   barra-supinada) v="Chin-up. The figure is seen from BEHIND at a three-quarter angle, camera behind the person: the muscular back, back of the head without any face, buttocks and calves are visible; no chest, no abs.";;
+  capa-costas) v="Close-up from BEHIND of the upper body, double biceps pose with both fists raised, camera behind the person: only the muscular back and the back of the head without any face are visible; no chest, no abs.";;
+  capa-peito|capa-abdomen) v="Close-up of the upper body from the front, standing, both hands on the hips, big chest and defined abs.";;
+  capa-perna) v="Close-up of the hips and legs from the front three-quarter angle, standing, strong defined thighs and calves.";;
+  capa-braco) v="Close-up of the upper body from the front, double biceps pose with both fists raised, big arms.";;
   dead-hang) v="Dead hang from a bar with straight arms, seen from the front.";;
   flexao*) v="Push-up, bottom position.";; prancha) v="Forearm plank, forearms flat on the floor.";;
   remada*|face-pull) v="Seen from BEHIND at a three-quarter angle, the muscular back is visible, back of the head. Inverted row on two wooden gymnastic rings hanging from black straps, body leaning back face up, both legs straight and together, body in one straight leaning line, both heels on the floor, hands gripping the rings.";;
