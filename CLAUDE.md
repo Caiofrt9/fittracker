@@ -10,8 +10,7 @@ App pessoal do Caio no iPhone pra registrar treinos (muay thai e musculação em
 - Site estático, sem build. O Netlify publica a pasta `app/` (ver `netlify.toml`) a cada push na `main`.
 - `app/index.html`, `app/styles.css`, `app/app.js`, `app/config.js` (URL e chave anon do Supabase), `app/sw.js` (service worker) e `app/manifest.webmanifest`.
 - **Ao mudar qualquer arquivo do app, aumentar a versão `CACHE` em `app/sw.js`** (ex.: `fittracker-v7` → `v8`). O app abre direto do que está guardado no aparelho: sem aumentar a versão, a mudança nunca chega ao iPhone.
-- **Sem conta por enquanto (pedido do Caio em 28/12/2026):** `semConta: true` no `config.js` e `app/banco-local.js` no lugar do Supabase; os dados ficam no aparelho, com Salvar/Restaurar cópia em Ajustes. Só volta o login quando ele pedir (passos no topo do `banco-local.js`).
-- Supabase (parado): projeto **"Fit Tracker"**, id `zcfqmanozkcnoogomvtc`. Tabelas usadas: `config` (meta de peso), `pesagens`, `treinos`, `series` e `rotinas`. A pasta `supabase/` guarda o SQL.
+- Supabase: projeto **"Fit Tracker"**, id `zcfqmanozkcnoogomvtc`. Tabelas usadas: `config` (meta de peso), `pesagens`, `treinos`, `series` e `rotinas`. A pasta `supabase/` guarda o SQL.
 - `widget/`: widget à parte, só mexer se ele pedir.
 
 ## Jogo (pontos, níveis, sequência, missões, desafio, chefe, conquistas)

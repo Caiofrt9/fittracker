@@ -1,5 +1,5 @@
 # Testa o app no Chrome com banco falso e tira prints (390x844).
-# uv run --no-project --with playwright python testes/telas.py PASTA_DOS_PRINTS [parte 1, 2, 3, 4 ou 5; sem parte roda tudo]
+# uv run --no-project --with playwright python testes/telas.py PASTA_DOS_PRINTS [parte 1, 2, 3 ou 4; sem parte roda tudo]
 import sys, json, pathlib, datetime as dt
 from playwright.sync_api import sync_playwright
 RAIZ = pathlib.Path(__file__).resolve().parent.parent; SAIDA = pathlib.Path(sys.argv[1]); SAIDA.mkdir(parents=True, exist_ok=True)
@@ -23,13 +23,12 @@ def historico(ate):
 
 with sync_playwright() as p:
     nav = p.chromium.launch(channel="chrome"); erros = []
-    def abrir(quando, banco=None, largura=390, calmo=False, antes="", tela="#vApp", local=False):
+    def abrir(quando, banco=None, largura=390, calmo=False, antes="", tela="#vApp"):
         c = nav.new_context(viewport={"width": largura, "height": 844}, device_scale_factor=2, service_workers="block", timezone_id="America/Sao_Paulo", locale="pt-BR", reduced_motion="reduce" if calmo else "no-preference")
         def rota(r):
             u = r.request.url
-            if not local and u.endswith("banco-local.js"): return r.fulfill(body=(RAIZ / "testes/banco-falso.js").read_text("utf-8"), content_type="text/javascript")
+            if "supabase.min.js" in u: return r.fulfill(body=(RAIZ / "testes/banco-falso.js").read_text("utf-8"), content_type="text/javascript")
             if u.startswith("http://app.test/"):
-                if not local and u.endswith("config.js"): return r.fulfill(body=(RAIZ / "app/config.js").read_text("utf-8").replace("semConta: true", "semConta: false"), content_type="text/javascript; charset=utf-8")
                 f = RAIZ / "app" / (u.split("app.test/")[1].split("?")[0] or "index.html")
                 return r.fulfill(body=f.read_bytes(), content_type=MIME[f.suffix] + ("; charset=utf-8" if f.suffix not in (".png", ".webp") else "")) if f.exists() else r.fulfill(status=404)
             return r.continue_() if "fonts.g" in u else r.abort()
@@ -79,6 +78,14 @@ with sync_playwright() as p:
         g = abrir("2026-12-28", antes="window.SEMLOGIN=1", tela="#vAuth"); g.click("#aEsqueci"); assert "Escreva seu e-mail" in txt(g, "#aMsg"); g.fill("#aEmail", "teste@exemplo.com"); g.click("#aEsqueci"); g.wait_for_function("window.PEDIU"); assert g.evaluate("PEDIU") == ["teste@exemplo.com", "http://app.test/"]; assert "link chega" in txt(g, "#aMsg"); print_(g, "12-esqueci")
         g = abrir("2026-12-28", antes="window.RECUPERAR=1"); g.wait_for_selector("#tabAj:not([hidden])"); assert "senha nova" in txt(g, "#nMsg"); g.fill("#nSenha", "teste-123"); g.fill("#nSenha2", "teste-124"); g.click("#nGo"); assert "diferentes" in txt(g, "#nMsg") and not g.evaluate("window.SENHA")
         g.evaluate("window.ERRO_SENHA={code:'same_password',message:'x'}"); g.fill("#nSenha2", "teste-123"); g.click("#nGo"); g.wait_for_function("window.SENHA"); g.wait_for_timeout(100); assert "atual" in txt(g, "#nMsg"); g.evaluate("window.ERRO_SENHA=null"); g.click("#nGo"); g.wait_for_timeout(200); assert "Senha trocada" in txt(g, "#nMsg") and g.input_value("#nSenha") == ""; cabe(g, "senha"); print_(g, "13-trocar-senha")
+        # criar conta entra na hora, sem confirmar e-mail, e leva os treinos guardados no aparelho
+        loc = {"config": [{"meta_kg": 79}], "pesagens": [{"id": "p", "data": "2026-11-25", "kg": 115.7}], "treinos": [{"id": "a", "data": "2026-12-01", "tipo": "mu", "nota": "x", "duracao_seg": 60}, {"id": "b", "data": "2026-12-28", "tipo": "mt"}], "series": [{"id": "s", "treino_id": "a", "exercicio": "Flexão", "ordem": 0, "serie": 1, "reps": 10, "tipo_serie": "N"}], "rotinas": [{"id": "r", "nome": "Treino de Costa", "ordem": 0, "exercicios": []}]}
+        ini = "window.SEMLOGIN=1;window.BANCO={treinos:[],pesagens:[],config:[],rotinas:[],series:[]};if(!localStorage.ft_banco_enviado)localStorage.ft_banco=" + json.dumps(json.dumps(loc))
+        g = abrir("2026-12-28", antes=ini, tela="#vAuth"); g.click("#authTabs [data-m=up]"); g.fill("#aEmail", "teste@exemplo.com"); g.fill("#aPass", "teste-123"); g.evaluate("window.FALHAR='insert series'"); g.click("#aGo"); g.wait_for_selector("#vApp:not([hidden])"); g.wait_for_function("document.querySelector('#toast').textContent.includes('Ainda não')"); assert g.evaluate("!!localStorage.ft_banco")
+        g.evaluate("window.FALHAR=0"); g.evaluate("document.dispatchEvent(new Event('visibilitychange'))"); g.wait_for_function("localStorage.ft_banco_enviado"); g.wait_for_timeout(300); assert g.evaluate("[BANCO.treinos.length,BANCO.series.length,BANCO.rotinas.length,BANCO.pesagens.length,BANCO.config[0].meta_kg]") == [2, 1, 1, 1, 79]; assert g.evaluate("BANCO.series[0].treino_id===BANCO.treinos.find(t=>t.data==='2026-12-01').id") and txt(g, "#jSeq") == "1"
+        # e-mail que já tem conta avisa; login de conta apagada volta para a entrada
+        g = abrir("2026-12-28", antes="window.SEMLOGIN=1;window.SENHA_ERRADA=1", tela="#vAuth"); g.click("#authTabs [data-m=up]"); g.fill("#aEmail", "teste@exemplo.com"); g.fill("#aPass", "teste-123"); g.click("#aGo"); g.wait_for_function("document.querySelector('#aMsg').textContent.includes('já tem conta')")
+        g = abrir("2026-12-28", antes="window.CONTA_APAGADA=1", tela="#vAuth"); assert g.is_hidden("#vApp")
         # domingo, tela estreita, animação reduzida
         g = abrir("2027-01-17", historico(dt.date(2027, 1, 17)), 320, True); assert txt(g, "#hHoje") == "Descanso" and "segura" in txt(g, "#jSeqMsg"); cabe(g, "320 início"); print_(g, "5-domingo-320"); g.click("#jCard"); cabe(g, "320 jornada")
         # domingo é folga: nunca aparece como falta no calendário
@@ -105,23 +112,4 @@ with sync_playwright() as p:
             g.keyboard.press("Escape"); assert g.is_hidden("#figS"); assert g.locator("#sChips img").count() >= 12
             assert g.evaluate("[...document.images].filter(i=>i.offsetParent).every(i=>i.complete&&i.naturalWidth)")
         g = abrir("2027-01-14", b); g.click("#tabs [data-tab=tabTreino]"); g.locator(".rot [data-ed]").nth(2).click(); assert g.locator("#rExs .fig").count() == 3; cabe(g, "editor"); print_(g, "9-editor"); g.click("#rCancelar"); g.click("#fab"); g.click("#fmMarcar"); g.click("#mkDetalhar"); g.locator("#tTipo [data-t=mu]").click(); g.locator("#tChips button", has_text="Mergulho nas argolas").click(); assert g.locator("#tExs .fig").count() == 1; cabe(g, "registro rápido"); print_(g, "10-registro")
-    if PARTE in ("", "5"):
-        # sem conta: abre direto, guarda no aparelho e aceita a cópia
-        g = abrir("2026-12-28", local=True); assert g.is_hidden("#vAuth") and txt(g, "#jSeq") == "0"; g.click("#hGo"); g.wait_for_selector("#fest:not([hidden])"); g.click("#fOk"); g.reload(); g.wait_for_selector("#vApp:not([hidden])"); g.wait_for_timeout(300); assert txt(g, "#jSeq") == "1", "não guardou"
-        copia = {"config": [{"meta_kg": 80}], "pesagens": [{"id": "p1", "data": "2026-11-25", "kg": 115.7}], "treinos": [{"id": "t1", "data": "2026-12-01", "tipo": "mu", "nota": "<b>oi</b>", "duracao_seg": 1892}], "series": [{"id": "s1", "treino_id": "t1", "exercicio": "Flexão", "ordem": 0, "serie": 1, "reps": 10, "tipo_serie": "N"}], "rotinas": [{"id": "r1", "nome": "Treino de Costa", "exercicios": [{"nome": "Barra supinada", "unid": "reps", "descanso": 90, "sets": [{"tipo": "N", "alvo": 5}]}]}]}
-        arq = lambda t: {"name": "c.json", "mimeType": "application/json", "buffer": t.encode()}
-        g.click("#fab"); g.click("#fmAjustes"); assert g.is_visible("#ajDados") and g.is_hidden("#ajConta") and g.is_hidden("#fSenha"); cabe(g, "ajustes"); print_(g, "14-sem-conta")
-        g.set_input_files("#ajArq", files=arq("[1]")); g.wait_for_selector("#toast:not([hidden])"); assert "não é uma cópia" in txt(g, "#toast")
-        g.set_input_files("#ajArq", files=arq(json.dumps(copia))); g.wait_for_function("document.querySelector('#toast').textContent.includes('Voltaram')"); assert "1 treino, 1 rotina e 1 pesagem" in txt(g, "#toast")
-        g.set_input_files("#ajArq", files=arq(json.dumps(copia))); g.wait_for_function("document.querySelector('#toast').textContent.includes('já tem tudo')")
-        b = json.loads(g.evaluate("BancoLocal.copia()")); assert len(b["treinos"]) == 2 and len(b["series"]) == 1 and len(b["rotinas"]) == 1
-        with g.expect_download() as d: g.click("#ajCopia")
-        assert json.loads(pathlib.Path(d.value.path()).read_text("utf-8"))["rotinas"][0]["nome"] == "Treino de Costa"
-        # rotina, treino ao vivo, edição, pesagem e apagar funcionam no aparelho
-        g.click("#tabs [data-tab=tabTreino]"); assert g.locator(".rot").count() == 1; g.locator(".rot .go").click(); g.click("#sExs .ck"); g.click("#sFinalizar"); g.wait_for_selector("#fest:not([hidden])"); g.click("#fOk"); g.click("#fab"); g.click("#fmPeso"); g.fill("#pKg", "113,8"); g.click("#fPeso .go"); g.wait_for_selector("#fest:not([hidden])"); g.click("#fOk")
-        g.click("#tabs [data-tab=tabCal]"); g.locator("#cDia [data-ed]").last.click(); g.fill("#tNota", "bom"); g.click("#tSalvar"); g.wait_for_selector("#tabHome:not([hidden])"); b = json.loads(g.evaluate("BancoLocal.copia()")); assert len(b["treinos"]) == 3 and len(b["series"]) == 2 and len(b["pesagens"]) == 2, b
-        g.click("#tabs [data-tab=tabCal]"); x = g.locator("#cDia [data-del]").last; x.click(); x.click(); g.wait_for_timeout(300); b = json.loads(g.evaluate("BancoLocal.copia()")); assert len(b["treinos"]) == 2 and len(b["series"]) == 1
-        # aparelho que já tinha a versão com conta: aproveita os dados que ficaram nele
-        v = {"uid": "x", "metaKg": 79, "pesos": copia["pesagens"], "treinos": [{**copia["treinos"][0], "series": [{k: w for k, w in copia["series"][0].items() if k != "treino_id"}]}], "rotinas": copia["rotinas"]}
-        g = abrir("2026-12-28", local=True, antes="localStorage.ft_dados=" + json.dumps(json.dumps(v))); b = json.loads(g.evaluate("BancoLocal.copia()")); assert len(b["treinos"]) == len(b["series"]) == len(b["rotinas"]) == 1 and b["series"][0]["treino_id"] == "t1" and txt(g, "#hMeta") == "79"
     print("erros de console:", erros); assert not erros; print("OK")

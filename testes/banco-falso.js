@@ -21,7 +21,8 @@
     };
     return q;
   }
-  const session = window.SEMLOGIN ? null : { user: { id: "u", email: "teste@exemplo.com" } };
-  window.supabase = { createClient: () => ({ from: Q, auth: { getSession: async () => ({ data: { session } }), onAuthStateChange(f) { if (window.RECUPERAR) setTimeout(() => f("PASSWORD_RECOVERY", session)); },
+  const session = { user: { id: "u", email: "teste@exemplo.com" } };
+  window.supabase = { createClient: () => ({ from: Q, auth: { getSession: async () => ({ data: { session: window.SEMLOGIN ? null : session } }), getUser: async () => ({ error: window.CONTA_APAGADA ? { status: 403 } : null }),
+    signUp: async (d) => ((window.CRIOU = d), { data: { session: null }, error: null }), signInWithPassword: async (d) => { if (window.SENHA_ERRADA) return { error: { message: "Invalid login credentials" } }; setTimeout(() => window.AUTH("SIGNED_IN", session)); return { data: { session }, error: null }; }, onAuthStateChange(f) { window.AUTH = f; if (window.RECUPERAR) setTimeout(() => f("PASSWORD_RECOVERY", session)); },
     updateUser: async (d) => { window.SENHA = d.password; return { error: window.ERRO_SENHA || null }; }, resetPasswordForEmail: async (e, o) => { window.PEDIU = [e, o.redirectTo]; return { error: null }; }, signOut: async () => {} } }) };
 })();

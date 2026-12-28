@@ -256,13 +256,7 @@
           <label><span class="lbl">Meta de peso (kg)</span><input type="text" inputmode="decimal" id="mKg"></label>
           <button class="go" type="submit">Salvar meta</button>
         </form>
-        <div class="card" id="ajDados" hidden>
-          <h2>Seus dados</h2>
-          <p class="small muted">Os treinos ficam guardados neste iPhone. Se você apagar o app da tela de início, eles vão junto: salve uma cópia de vez em quando.</p>
-          <div class="btns"><button class="ghost grow" id="ajCopia" type="button">Salvar cópia</button><button class="ghost grow" id="ajRest" type="button">Restaurar cópia</button></div>
-          <input type="file" id="ajArq" accept=".json,application/json" hidden>
-        </div>
-        <div class="card" id="ajConta">
+        <div class="card">
           <span class="lbl">Conta</span>
           <p id="ajEmail"></p>
           <button class="ghost" id="ajSair" type="button">Sair</button>
@@ -351,8 +345,7 @@
   <div class="toast" id="toast" role="status" hidden></div>
 
   <script src="config.js"></script>
-  <!-- com conta: https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js -->
-  <script src="banco-local.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
   <script src="jogo.js"></script>
   <script src="exercicios.js"></script>
   <script src="app.js"></script>

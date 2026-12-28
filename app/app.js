@@ -27,7 +27,7 @@
 
   // ---------- estado ----------
   let sb = null, user = null;
-  let pesos = [], treinos = [], metaKg = 80;
+  let pesos = [], treinos = [], metaKg = 80, temMeta = false;
   let calView = new Date(); calView.setDate(1);
   let calSel = hoje();
   let draft = null, mk = null;
@@ -67,7 +67,13 @@
     user = u;
     $("vAuth").hidden = !!user;
     $("vApp").hidden = !user;
-    if (user) { $("ajEmail").textContent = user.email; $("nEmail").value = user.email; abrirGuardado(); loadAll(); }
+    if (user) { $("ajEmail").textContent = user.email; $("nEmail").value = user.email; abrirGuardado(); loadAll(); conferirConta(); }
+  }
+  // login salvo de uma conta que não existe mais: volta para a tela de entrada
+  async function conferirConta() {
+    const { error } = await sb.auth.getUser();
+    if (!error || ![401, 403, 404].includes(error.status)) return;
+    await sb.auth.signOut({ scope: "local" }); user = null; carregou = false; $("vApp").hidden = true; $("vAuth").hidden = false;
   }
 
   // ---------- login ----------
@@ -91,38 +97,22 @@
       } else {
         const { data, error } = await sb.auth.signUp({ email, password });
         if (error) throw error;
-        if (!data.session) { m.textContent = "Conta criada. Confirme pelo link enviado ao seu e-mail e depois entre aqui."; }
+        if (!data.session) { // sem confirmação por e-mail: entra na hora
+          const r = await sb.auth.signInWithPassword({ email, password });
+          if (r.error) throw /invalid login/i.test(r.error.message) ? new Error("already registered") : r.error;
+        }
       }
     } catch (err) {
       m.className = "msg err";
       const t = (err && err.message) || "";
       m.textContent = /invalid login/i.test(t) ? "E-mail ou senha incorretos." :
         /not confirmed/i.test(t) ? "Confirme seu e-mail pelo link que chegou na caixa de entrada." :
-        /already registered/i.test(t) ? "Esse e-mail já tem conta. Use Entrar." :
+        /already registered/i.test(t) ? "Esse e-mail já tem conta. Use Entrar, ou Esqueci a senha." :
         /password/i.test(t) ? "A senha precisa ter pelo menos 6 caracteres." :
         "Não deu certo: " + t;
     }
     $("aGo").disabled = false;
   });
-  // ---------- sem conta: cópia dos dados ----------
-  if (cfg.semConta) {
-    $("ajDados").hidden = false; $("ajConta").hidden = $("fSenha").hidden = true;
-    $("ajCopia").addEventListener("click", async () => {
-      const nome = "fittracker-" + hoje() + ".json", f = new File([BancoLocal.copia()], nome, { type: "application/json" });
-      if (navigator.canShare && navigator.canShare({ files: [f] })) { try { await navigator.share({ files: [f] }); return; } catch (e) { if (e.name === "AbortError") return; } }
-      const a = document.createElement("a"); a.href = URL.createObjectURL(f); a.download = nome; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10000);
-    });
-    $("ajRest").addEventListener("click", () => $("ajArq").click());
-    $("ajArq").addEventListener("change", async () => {
-      const f = $("ajArq").files[0]; if (!f) return;
-      try {
-        const r = BancoLocal.restaurar(await f.text()); await loadAll();
-        toast(r.treinos + r.rotinas + r.pesagens ? "Voltaram " + plural(r.treinos, "treino", "treinos") + ", " + plural(r.rotinas, "rotina", "rotinas") + " e " + plural(r.pesagens, "pesagem", "pesagens") + "." : "Você já tem tudo o que está nessa cópia.");
-      } catch (e) { toast("Esse arquivo não é uma cópia do FitTracker."); }
-      $("ajArq").value = "";
-    });
-  }
-
   // ---------- senha ----------
   $("aEsqueci").addEventListener("click", async () => {
     const m = $("aMsg"), email = $("aEmail").value.trim(); m.className = "msg";
@@ -152,7 +142,6 @@
   // ---------- dados ----------
   // Cópia dos últimos dados no aparelho: a tela abre na hora, enquanto os atuais chegam
   function abrirGuardado() {
-    if (cfg.semConta) return; // os dados já estão no aparelho
     try { const g = JSON.parse(localStorage.getItem("ft_dados") || "null"); if (!g || g.uid !== user.id) return; ({ pesos, treinos, rotinas, metaKg } = g); renderAll(); } catch (e) {}
   }
   async function loadAll(quieto) {
@@ -169,14 +158,39 @@
       if (p.error) throw p.error; if (t.error) throw t.error;
       pesos = (p.data || []).map((r) => ({ ...r, kg: Number(r.kg) }));
       treinos = (t.data || []).map((r) => ({ ...r, series: (r.series || []).sort((a, b) => a.ordem - b.ordem || a.serie - b.serie) }));
-      if (c.data && c.data.meta_kg != null) metaKg = Number(c.data.meta_kg);
+      temMeta = !!c.data && !c.error; if (c.data && c.data.meta_kg != null) metaKg = Number(c.data.meta_kg);
       $("topNote").textContent = ""; carregou = true;
-      if (!cfg.semConta) try { localStorage.setItem("ft_dados", JSON.stringify({ uid: user.id, pesos, treinos, rotinas, metaKg })); } catch (e) {}
+      try { localStorage.setItem("ft_dados", JSON.stringify({ uid: user.id, pesos, treinos, rotinas, metaKg })); } catch (e) {}
     } catch (err) {
       $("topNote").textContent = "sem conexão";
       if (!quieto) toast("Não consegui carregar seus dados. Confira a internet.");
     }
     renderAll();
+    if (carregou && !enviando && localStorage.getItem("ft_banco")) enviarDoAparelho();
+  }
+
+  // Treinos marcados na versão sem conta: vão para a conta no primeiro login (só o que ela ainda não tem)
+  let enviando = false;
+  async function enviarDoAparelho() {
+    if (enviando) return; enviando = true;
+    try {
+      const b = JSON.parse(localStorage.getItem("ft_banco") || "null"); if (!b) return;
+      const ok = (r) => { if (r.error) throw r.error; return r.data; }, uid = user.id; let n = 0;
+      for (const t of b.treinos || []) {
+        const series = (b.series || []).filter((s) => s.treino_id === t.id), ja = treinos.find((x) => x.data === t.data && x.tipo === t.tipo);
+        if (ja && (ja.series.length || !series.length)) continue;
+        const tid = ja ? ja.id : ok(await sb.from("treinos").insert({ user_id: uid, data: t.data, tipo: t.tipo, nota: t.nota ?? null, duracao_seg: t.duracao_seg ?? null }).select("id").single()).id;
+        if (series.length) ok(await sb.from("series").insert(series.map((s) => ({ user_id: uid, treino_id: tid, exercicio: s.exercicio, ordem: s.ordem, serie: s.serie, reps: s.reps ?? null, segundos: s.segundos ?? null, carga_kg: s.carga_kg ?? null, tipo_serie: s.tipo_serie ?? null }))));
+        n++;
+      }
+      const ps = (b.pesagens || []).filter((p) => !pesos.some((x) => x.data === p.data)), rs = (b.rotinas || []).filter((r) => !rotinas.some((x) => x.nome === r.nome));
+      if (ps.length) ok(await sb.from("pesagens").insert(ps.map((p) => ({ user_id: uid, data: p.data, kg: p.kg }))));
+      if (rs.length) ok(await sb.from("rotinas").insert(rs.map((r) => ({ user_id: uid, nome: r.nome, exercicios: r.exercicios, ordem: r.ordem || 0 }))));
+      const m = (b.config || [])[0]; if (m && !temMeta) ok(await sb.from("config").upsert({ user_id: uid, meta_kg: m.meta_kg }));
+      localStorage.setItem("ft_banco_enviado", JSON.stringify(b)); localStorage.removeItem("ft_banco"); // fica uma cópia no aparelho
+      if (n + ps.length + rs.length) { await loadAll(); toast("Seus dados do iPhone agora estão na conta."); }
+    } catch (e) { toast("Ainda não consegui enviar os treinos deste iPhone. Tento de novo quando você reabrir o app."); }
+    finally { enviando = false; }
   }
 
   function inicioData() {
