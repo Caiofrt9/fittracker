@@ -218,7 +218,7 @@
     document.querySelectorAll(".tab").forEach((s) => (s.hidden = s.id !== t));
     document.querySelectorAll("#tabs button").forEach((b) => { if (b.dataset.tab === t) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
     $("title").textContent = TITLES[t];
-    if (t === "tabTreino") treinoModo(draft ? "manual" : null);
+    if (t === "tabTreino") treinoModo(draft ? "manual" : null); else atualizarBanner();
     window.scrollTo(0, 0);
   }
   document.querySelectorAll("#tabs button[data-tab]").forEach((b) => b.addEventListener("click", () => { if (b.dataset.tab === "tabTreino") draft = null; go(b.dataset.tab); }));
@@ -453,17 +453,11 @@
     $("tSalvar").textContent = draft.id ? "Salvar alterações" : "Salvar treino";
     $("tExBox").hidden = draft.tipo === "mt" && !draft.exs.length;
     renderExs();
-    chips("tChips", addEx);
   }
   // Miniatura do exercício (toque abre a imagem grande). Sem ilustração, não mostra nada.
   function fig(nome) {
     const e = Exercicios.achar(nome); if (!e) return "";
     return '<button type="button" class="fig" data-fig="' + esc(nome) + '" aria-label="Ver ilustração: ' + esc(nome) + '"><img src="' + e.img + '" alt="" width="56" height="56"></button>';
-  }
-  function chipEx(nome) {
-    const e = Exercicios.achar(nome), b = document.createElement("button"); b.type = "button";
-    b.innerHTML = (e ? '<img src="' + e.img + '" alt="" width="34" height="34">' : "") + "<span>+ " + esc(nome) + "</span>";
-    if (e) b.className = "com-fig"; return b;
   }
   function verFig(nome) {
     const e = Exercicios.achar(nome); if (!e) return;
@@ -474,17 +468,9 @@
   function fecharFig() { $("figBg").hidden = $("figS").hidden = true; }
   document.addEventListener("click", (ev) => { const b = ev.target.closest("[data-fig]"); if (b) verFig(b.dataset.fig); });
   $("figBg").addEventListener("click", fecharFig); $("figFechar").addEventListener("click", fecharFig);
-  document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && !$("figS").hidden) fecharFig(); });
-  function unidPadrao(n) { const e = EXS.find((x) => x.n === n); if (e) return e.u; for (const t of treinos) for (const s of t.series) if (s.exercicio === n) return s.segundos != null && s.reps == null ? "seg" : "reps"; return "reps"; }
-  function addEx(nome) {
-    nome = nome.trim(); if (!nome) return;
-    draft.exs.push({ nome, unid: unidPadrao(nome), sets: [{ v: null, kg: null }] });
-    renderExs();
-    const inputs = $("tExs").querySelectorAll(".ex:last-child input");
-    if (inputs[0]) inputs[0].focus();
-  }
-  $("tNovoGo").addEventListener("click", () => { addEx($("tNovo").value); $("tNovo").value = ""; });
-  $("tNovo").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $("tNovoGo").click(); } });
+  document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && !$("figS").hidden) { ev.preventDefault(); fecharFig(); } });
+  function unidPadrao(n) { const e = EXS.find((x) => x.n === n); if (e) return e.u; for (const t of treinos) for (const s of t.series) if (s.exercicio === n) return s.segundos != null && s.reps == null ? "seg" : "reps"; for (const r of rotinas) for (const x of r.exercicios || []) if (x.nome === n && x.unid) return x.unid; return "reps"; }
+  $("tAdd").addEventListener("click", () => abrirPicker((l) => { l.forEach(({ nome, unid }) => draft.exs.push({ nome, unid, sets: [{ v: null, kg: null }] })); renderExs(); }));
 
   function renderExs() {
     const box = $("tExs"); box.textContent = "";
@@ -739,7 +725,7 @@
     $("tRotEdit").hidden = m !== "rotina";
     $("tSessao").hidden = m !== "sessao";
     $("fTreino").hidden = m !== "manual";
-    $("title").textContent = m === "rotina" ? (rotEdit && rotEdit.id ? "Editar rotina" : "Nova rotina") : m === "sessao" ? "Treinando" : m === "manual" ? (draft && draft.id ? "Editar" : "Anotar") : "Treinar";
+    $("title").textContent = m === "manual" ? (draft && draft.id ? "Editar" : "Anotar") : "Treinar";
     if (m === "hub") renderHub();
     if (m === "sessao") renderSessao();
     atualizarBanner();
@@ -747,23 +733,113 @@
   $("tVoltar").addEventListener("click", () => { draft = null; treinoModo("hub"); window.scrollTo(0, 0); });
   $("hubVazio").addEventListener("click", () => iniciarSessao(null));
   $("hubNova").addEventListener("click", () => abrirRotina(null));
+  $("hubExs").addEventListener("click", () => abrirPicker(null));
 
+  // ---------- menu de opções (os três pontinhos) ----------
+  function menu(titulo, ops) {
+    const box = $("mnB"); $("mnT").textContent = titulo; box.textContent = "";
+    ops.concat([["Cancelar", null, "sair"]]).forEach(([t, f, cls]) => { const b = document.createElement("button"); b.type = "button"; b.textContent = t; if (cls) b.className = cls; b.onclick = () => { fecharMenu(); if (f) f(); }; box.appendChild(b); });
+    $("mnBg").hidden = $("mn").hidden = false; box.firstChild.focus({ preventScroll: true });
+  }
+  function fecharMenu() { $("mnBg").hidden = $("mn").hidden = true; }
+  $("mnBg").addEventListener("click", fecharMenu);
+  const mover = (lista, i, d, pronto) => { const j = i + d; if (j < 0 || j >= lista.length) return; [lista[i], lista[j]] = [lista[j], lista[i]]; pronto(); };
+  // opções de um exercício, iguais no editor de rotina e no treino ao vivo
+  function menuEx(lista, i, pronto, extra) {
+    menu(lista[i].nome, [i > 0 && ["Subir", () => mover(lista, i, -1, pronto)], i < lista.length - 1 && ["Descer", () => mover(lista, i, 1, pronto)]].concat(extra || [],
+      [["Remover exercício", () => { lista.splice(i, 1); pronto(); }, "danger"]]).filter(Boolean));
+  }
+  function menuSerie(ex, si, pronto) {
+    const st = ex.sets[si], t = (nome, tipo) => [(st.tipo === tipo ? "✓ " : "") + nome, () => { st.tipo = tipo; pronto(); }];
+    menu("Série " + (si + 1), [t("Normal", "N"), t("Aquecimento", "A"), t("Até a falha", "F"), ["Apagar série", () => { ex.sets.splice(si, 1); pronto(); }, "danger"]]);
+  }
+  const tagSerie = (ex, si) => { const st = ex.sets[si]; return '<button type="button" class="tag ' + st.tipo + '" aria-label="Opções da série ' + (si + 1) + '">' + (st.tipo === "N" ? ex.sets.slice(0, si + 1).filter((x) => x.tipo !== "A").length : st.tipo) + "</button>"; };
+  const kgTxt = (n) => (n != null ? fmtKg(n).replace(",0", "") : "");
+  const iniciais = (n) => n.split(/\s+/).filter((p) => p.length > 2 || /\d/.test(p)).slice(0, 2).map((p) => p[0].toUpperCase()).join("") || n.slice(0, 1).toUpperCase();
+  const cabecaEx = (ex, sub) => '<div class="ex-h">' + (fig(ex.nome) || '<span class="fig ini" aria-hidden="true">' + esc(iniciais(ex.nome)) + "</span>") + '<div class="ex-n"><b>' + esc(ex.nome) + "</b>" + (sub ? '<div class="small muted">' + sub + "</div>" : "") + '</div><button type="button" class="mais" aria-label="Opções de ' + esc(ex.nome) + '">⋮</button></div>';
+  // linha "Descanso" + "Nota" de cada exercício
+  function pilulas(ex, salvo) {
+    const box = document.createElement("div"), l = document.createElement("div"); box.className = "pils"; l.className = "pil-l"; box.appendChild(l);
+    l.appendChild(descSelect(ex.descanso ?? 90, (v) => { ex.descanso = v; salvo(); }));
+    const b = document.createElement("button"), n = document.createElement("input"); b.type = "button"; b.className = "pil"; b.textContent = "✎\uFE0E Nota"; l.appendChild(b);
+    n.type = "text"; n.placeholder = "Nota do exercício"; n.setAttribute("aria-label", "Nota de " + ex.nome); n.maxLength = 140; n.value = ex.nota || ""; n.hidden = !ex.nota; box.appendChild(n);
+    b.onclick = () => { n.hidden = !n.hidden && !n.value; if (!n.hidden) n.focus(); };
+    n.oninput = () => { ex.nota = n.value; salvo(); };
+    return box;
+  }
+  function botaoSerie(f) { const b = document.createElement("button"); b.type = "button"; b.className = "mais-serie"; b.textContent = "+ Adicionar série"; b.onclick = f; return b; }
+
+  // ---------- escolher exercícios (tela cheia com busca e filtros) ----------
+  let pk = null;
   function exLista() {
-    const lista = EXS.map((e) => e.n);
-    treinos.forEach((t) => t.series.forEach((s) => { if (!lista.includes(s.exercicio)) lista.push(s.exercicio); }));
-    rotinas.forEach((r) => (r.exercicios || []).forEach((e) => { if (!lista.includes(e.nome)) lista.push(e.nome); }));
-    return lista;
+    const lista = [], ids = new Set(), por = (n) => { const e = Exercicios.achar(n), k = Exercicios.chave(n); if (!k || lista.some((x) => Exercicios.chave(x) === k)) return; lista.push(n); if (e) ids.add(e.id); };
+    // primeiro os nomes que ele já usa: assim o histórico e o recorde continuam no mesmo nome
+    treinos.forEach((t) => t.series.forEach((s) => por(s.exercicio)));
+    rotinas.concat(rotEdit || []).forEach((r) => (r.exercicios || []).forEach((e) => por(e.nome)));
+    if (sessao) sessao.exs.forEach((e) => por(e.nome));
+    EXS.map((e) => e.n).concat(Exercicios.ids.map((i) => Exercicios.nome(i))).forEach((n) => { const e = Exercicios.achar(n); if (!e || !ids.has(e.id)) por(n); });
+    return lista.sort((a, b) => a.localeCompare(b, "pt-BR"));
   }
-  function chips(boxId, onPick) {
-    const c = $(boxId); c.textContent = "";
-    exLista().forEach((n) => { const b = chipEx(n); b.onclick = () => onPick(n); c.appendChild(b); });
+  function recentes() {
+    const l = []; treinos.slice().sort((a, b) => b.data.localeCompare(a.data)).forEach((t) => t.series.forEach((s) => { if (l.length < 4 && !l.includes(s.exercicio)) l.push(s.exercicio); })); return l;
   }
+  function abrirPicker(onOk) {
+    pk = { onOk, sel: [], novos: [] }; $("pkBusca").value = ""; $("pkEquip").value = ""; $("pkMusc").value = "";
+    $("pkT").textContent = onOk ? "Adicionar exercício" : "Exercícios"; $("pkSair").textContent = onOk ? "Cancelar" : "Voltar"; $("pkCriar").style.visibility = onOk ? "" : "hidden";
+    $("pk").hidden = false; document.body.classList.add("trava"); renderPicker(); $("pkLista").scrollTop = 0;
+  }
+  function fecharPicker() { pk = null; $("pk").hidden = true; document.body.classList.remove("trava"); }
+  function renderPicker() {
+    const box = $("pkLista"), q = Exercicios.chave($("pkBusca").value), eq = $("pkEquip").value, mu = $("pkMusc").value; box.textContent = "";
+    const passa = (n) => { const e = Exercicios.achar(n); return (!eq || (e && e.equip === eq)) && (!mu || (e && e.grupo === mu)) && (!q || [n].concat(e ? e.nomes : []).some((x) => Exercicios.chave(x).includes(q))); };
+    const grupo = (t, l) => {
+      if (!l.length) return; const h = document.createElement("h3"); h.textContent = t; box.appendChild(h);
+      l.forEach((n) => {
+        const e = Exercicios.achar(n), r = document.createElement("div"); r.className = "pk-i"; r.dataset.n = n;
+        r.innerHTML = '<button type="button" class="pk-b">' + (e ? '<img src="' + e.img + '" alt="" width="48" height="48">' : '<span class="ini" aria-hidden="true">' + esc(iniciais(n)) + "</span>") + "<span><b>" + esc(n) + "</b><small>" + (e ? esc(e.alvo) : '<i class="pers">Personalizado</i>') + "</small></span></button>" +
+          (e && pk.onOk ? '<button type="button" class="pk-info" data-fig="' + esc(n) + '" aria-label="Ver ilustração: ' + esc(n) + '">i</button>' : "");
+        r.querySelector(".pk-b").onclick = () => tocarEx(n); box.appendChild(r);
+      });
+    };
+    const todos = exLista(); pk.novos.forEach((x) => { if (!todos.includes(x.nome)) todos.unshift(x.nome); });
+    if (!q && !eq && !mu) grupo("Exercícios recentes", recentes());
+    grupo(q || eq || mu ? "Resultados" : "Todos os exercícios", todos.filter(passa));
+    if (!box.children.length) box.innerHTML = '<p class="empty">Nenhum exercício encontrado.' + (pk.onOk ? " Toque em Criar para adicionar o seu." : "") + "</p>";
+    marcarSel();
+  }
+  function tocarEx(n) {
+    if (!pk.onOk) { if (Exercicios.achar(n)) verFig(n); else toast("Esse exercício ainda não tem ilustração."); return; }
+    const i = pk.sel.indexOf(n); if (i < 0) pk.sel.push(n); else pk.sel.splice(i, 1); marcarSel();
+  }
+  function marcarSel() {
+    $("pkLista").querySelectorAll(".pk-i").forEach((r) => { const on = pk.sel.includes(r.dataset.n); r.classList.toggle("sel", on); if (pk.onOk) r.firstChild.setAttribute("aria-pressed", on); });
+    const n = pk.sel.length; $("pkOkBox").hidden = !n; $("pkOk").textContent = "Adicionar " + n + (n === 1 ? " exercício" : " exercícios");
+  }
+  $("pkBusca").addEventListener("input", renderPicker); $("pkEquip").addEventListener("change", renderPicker); $("pkMusc").addEventListener("change", renderPicker);
+  $("pkSair").addEventListener("click", fecharPicker);
+  $("pkOk").addEventListener("click", () => { const p = pk; fecharPicker(); p.onOk(p.sel.map((nome) => { const n = p.novos.find((x) => x.nome === nome); return { nome, unid: n ? n.unid : unidPadrao(nome) }; })); });
+  function fecharCriar() { $("crBg").hidden = $("cr").hidden = true; }
+  let crUnid = "reps";
+  const pintarCr = () => document.querySelectorAll("#crUnid button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.u === crUnid ? "true" : "false"));
+  document.querySelectorAll("#crUnid button").forEach((b) => b.addEventListener("click", () => { crUnid = b.dataset.u; pintarCr(); }));
+  $("pkCriar").addEventListener("click", () => { crUnid = "reps"; pintarCr(); $("crNome").value = $("pkBusca").value.trim(); $("crBg").hidden = $("cr").hidden = false; $("crNome").focus(); });
+  $("crBg").addEventListener("click", fecharCriar); $("crFechar").addEventListener("click", fecharCriar);
+  $("cr").addEventListener("submit", (e) => {
+    e.preventDefault(); const nome = $("crNome").value.trim(); if (!Exercicios.chave(nome)) { toast("Dê um nome para o exercício."); return; }
+    const ja = exLista().concat(pk.novos.map((x) => x.nome)).find((x) => Exercicios.chave(x) === Exercicios.chave(nome)), n = ja || nome;
+    if (!ja) pk.novos.push({ nome, unid: crUnid }); else toast("Esse já existe. Selecionei para você.");
+    if (!pk.sel.includes(n)) pk.sel.push(n);
+    fecharCriar(); $("pkBusca").value = ""; $("pkEquip").value = ""; $("pkMusc").value = ""; renderPicker();
+    const r = $("pkLista").querySelector(".sel"); if (r) r.scrollIntoView({ block: "center" });
+  });
+  document.addEventListener("keydown", (e) => { if (e.key !== "Escape" || e.defaultPrevented) return; if (!$("mn").hidden) fecharMenu(); else if (!$("sc").hidden) fecharSc(); else if (!$("cr").hidden) fecharCriar(); else if (pk) fecharPicker(); });
+
   function descSelect(valor, onChange) {
-    const w = document.createElement("label"); w.className = "rest-pick";
-    w.innerHTML = '<span>⏱ Descanso</span>';
+    const w = document.createElement("label"); w.className = "rest-pick pil";
+    w.innerHTML = "<span>⏱\uFE0E Descanso:</span>";
     const sel = document.createElement("select");
     const opts = DESCANSOS.includes(valor) ? DESCANSOS : DESCANSOS.concat([valor]).sort((a, b) => a - b);
-    opts.forEach((v) => { const o = document.createElement("option"); o.value = v; o.textContent = fmtDesc(v); if (v === valor) o.selected = true; sel.appendChild(o); });
+    opts.forEach((v) => { const o = document.createElement("option"); o.value = v; o.textContent = v ? fmtDesc(v) : "não"; if (v === valor) o.selected = true; sel.appendChild(o); });
     sel.onchange = () => onChange(Number(sel.value));
     w.appendChild(sel); return w;
   }
@@ -771,76 +847,69 @@
   // ---------- lista de rotinas ----------
   function renderHub() {
     const box = $("hubRotinas");
-    box.textContent = "";
+    box.textContent = ""; $("hubN").textContent = "Minhas rotinas (" + rotinas.length + ")";
     if (!rotinas.length) {
-      box.innerHTML = '<p class="empty">Você ainda não tem rotinas. Toque em "+ Nova rotina" para montar a primeira.</p>'; return;
+      box.innerHTML = '<p class="empty">Você ainda não tem rotinas. Toque em "Nova rotina" para montar a primeira.</p>'; return;
     }
     rotinas.forEach((r) => {
       const exs = r.exercicios || [];
       const capa = Exercicios.capa(r.nome, exs.map((e) => e.nome));
       const c = document.createElement("div"); c.className = "card rot" + (capa ? " tem-capa" : "");
       const series = exs.reduce((a, e) => a + (e.sets || []).length, 0);
-      c.innerHTML = (capa ? '<img class="rot-capa" src="' + capa + '" alt="">' : "") + '<div class="rot-txt"><b>' + esc(r.nome) + "</b><p>" + esc(exs.map((e) => e.nome).join(" · ") || "sem exercícios") + "</p>" +
+      c.innerHTML = (capa ? '<img class="rot-capa" src="' + capa + '" alt="">' : "") + '<button type="button" class="mais" aria-label="Opções de ' + esc(r.nome) + '">⋯</button><div class="rot-txt"><b>' + esc(r.nome) + "</b><p>" + esc(exs.map((e) => e.nome).join(", ") || "sem exercícios") + "</p>" +
         '<span class="small muted">' + exs.length + " exercício" + (exs.length === 1 ? "" : "s") + " · " + series + " séries</span></div>" +
-        '<div class="rot-b"><button type="button" class="ghost" data-ed="1">Editar</button></div>';
-      const go1 = document.createElement("button"); go1.type = "button"; go1.className = "go"; go1.textContent = "Iniciar rotina";
-      go1.onclick = () => iniciarSessao(r); c.querySelector(".rot-b").prepend(go1);
-      c.querySelector("[data-ed]").onclick = () => abrirRotina(r);
+        '<div class="rot-b"><button type="button" class="go">Começar rotina</button></div>';
+      c.querySelector(".go").onclick = () => iniciarSessao(r);
+      c.querySelector(".mais").onclick = () => menu(r.nome, [["Editar rotina", () => abrirRotina(r)], ["Duplicar rotina", () => abrirRotina({ nome: r.nome + " (cópia)", exercicios: exs })], ["Apagar rotina", () => menu("Apagar “" + r.nome + "” de vez?", [["Sim, apagar", () => apagarRotina(r), "danger"]]), "danger"]]);
       box.appendChild(c);
     });
+  }
+  async function apagarRotina(r) {
+    const x = await sb.from("rotinas").delete().eq("id", r.id);
+    if (x.error) { toast("Não apagou: " + x.error.message); return; }
+    toast("Rotina apagada."); await loadAll();
   }
 
   // ---------- editor de rotina ----------
-  function addRotEx(nome) {
-    const unid = unidPadrao(nome);
-    rotEdit.exercicios.push({ nome, unid, descanso: unid === "seg" ? 60 : 90, nota: "", sets: Array.from({ length: 3 }, () => ({ tipo: "N", alvo: null, kg: null })) }); renderRotEx();
-  }
+  let rotAntes = "";
+  const rotFoto = () => JSON.stringify([rotEdit.nome.trim(), rotEdit.exercicios]);
   function abrirRotina(r) {
-    rotEdit = r ? JSON.parse(JSON.stringify({ id: r.id, nome: r.nome, exercicios: r.exercicios || [] })) : { id: null, nome: "", exercicios: [] };
-    $("rNome").value = rotEdit.nome;
-    $("rApagar").hidden = !rotEdit.id; $("rApagar").textContent = "Apagar"; $("rApagar").dataset.c = "";
-    chips("rChips", addRotEx);
+    rotEdit = r ? JSON.parse(JSON.stringify({ id: r.id || null, nome: r.nome, exercicios: r.exercicios || [] })) : { id: null, nome: "", exercicios: [] };
+    rotAntes = rotEdit.id || !r ? rotFoto() : ""; $("rNome").value = rotEdit.nome; $("rTit").textContent = rotEdit.id ? "Editar rotina" : "Criar rotina";
     renderRotEx(); treinoModo("rotina"); window.scrollTo(0, 0);
   }
-  $("rNome").addEventListener("input", () => { if (rotEdit) rotEdit.nome = $("rNome").value; });
-  $("rNovoGo").addEventListener("click", () => { const n = $("rNovo").value.trim(); if (!n) return; addRotEx(n); $("rNovo").value = ""; });
-  $("rCancelar").addEventListener("click", () => { rotEdit = null; treinoModo("hub"); });
+  $("rNome").addEventListener("input", () => { if (rotEdit) { rotEdit.nome = $("rNome").value; prontoRot(); } });
+  $("rAdd").addEventListener("click", () => abrirPicker((l) => {
+    l.forEach(({ nome, unid }) => rotEdit.exercicios.push({ nome, unid, descanso: unid === "seg" ? 60 : 90, nota: "", sets: Array.from({ length: 3 }, () => ({ tipo: "N", alvo: null, kg: null })) }));
+    renderRotEx();
+  }));
+  $("rCancelar").addEventListener("click", () => {
+    const sair = () => { rotEdit = null; treinoModo("hub"); window.scrollTo(0, 0); };
+    if (rotFoto() === rotAntes) sair(); else menu("Sair sem salvar a rotina?", [["Descartar mudanças", sair, "danger"]]);
+  });
+  function prontoRot() { $("rSalvar").classList.toggle("fraco-b", !rotEdit.nome.trim() || !rotEdit.exercicios.length); }
 
   function renderRotEx() {
-    const box = $("rExs"); box.textContent = "";
-    if (!rotEdit.exercicios.length) { box.innerHTML = '<p class="empty">Adicione os exercícios da rotina abaixo.</p>'; return; }
+    const box = $("rExs"); box.textContent = ""; prontoRot();
+    $("rVazio").hidden = !!rotEdit.exercicios.length;
     rotEdit.exercicios.forEach((ex, ei) => {
-      const c = document.createElement("div"); c.className = "card ex";
-      c.innerHTML = '<div class="ex-h">' + fig(ex.nome) + '<b class="ex-n">' + esc(ex.nome) + '</b><div class="ex-tools">' +
-        '<button type="button" data-mv="-1" aria-label="Subir">↑</button><button type="button" data-mv="1" aria-label="Descer">↓</button>' +
-        '<span class="unit"><button type="button" data-u="reps" aria-pressed="' + (ex.unid === "reps") + '">reps</button><button type="button" data-u="seg" aria-pressed="' + (ex.unid === "seg") + '">seg</button></span>' +
-        '<button type="button" class="danger" data-rm="1" aria-label="Remover exercício">✕</button></div></div>';
-      const nota = document.createElement("input"); nota.type = "text"; nota.placeholder = "Nota (aparece durante o treino)"; nota.value = ex.nota || ""; nota.maxLength = 140;
-      nota.oninput = () => (ex.nota = nota.value); c.appendChild(nota);
-      c.appendChild(descSelect(ex.descanso ?? 90, (v) => (ex.descanso = v)));
-      const h = document.createElement("div"); h.className = "rx set-h"; h.innerHTML = '<span class="lbl">Série</span><span class="lbl">Meta ' + (ex.unid === "seg" ? "seg" : "reps") + '</span><span class="lbl">Carga kg</span><span></span>'; c.appendChild(h);
+      const c = document.createElement("div"); c.className = "card ex"; c.innerHTML = cabecaEx(ex);
+      c.querySelector(".mais").onclick = () => menuEx(rotEdit.exercicios, ei, renderRotEx, [[ex.unid === "seg" ? "Contar em repetições" : "Contar em segundos", () => { ex.unid = ex.unid === "seg" ? "reps" : "seg"; renderRotEx(); }]]);
+      c.appendChild(pilulas(ex, () => {}));
+      const h = document.createElement("div"); h.className = "rx h"; h.innerHTML = "<span>Série</span><span>+kg</span><span>" + (ex.unid === "seg" ? "Segundos" : "Reps") + "</span>"; c.appendChild(h);
       ex.sets.forEach((st, si) => {
         const row = document.createElement("div"); row.className = "rx";
-        const n = ex.sets.slice(0, si + 1).filter((x) => x.tipo !== "A").length;
-        row.innerHTML = '<button type="button" class="tag ' + st.tipo + '" aria-label="Tipo da série">' + (st.tipo === "N" ? n : st.tipo) + "</button>" +
-          '<input type="number" inputmode="numeric" min="0" placeholder="—" value="' + (st.alvo ?? "") + '">' +
-          '<input type="text" inputmode="decimal" placeholder="corpo" value="' + (st.kg != null ? fmtKg(st.kg).replace(",0", "") : "") + '">' +
-          '<button type="button" class="rm" aria-label="Apagar série">×</button>';
-        const [ia, ik] = row.querySelectorAll("input");
+        row.innerHTML = tagSerie(ex, si) +
+          '<input type="text" inputmode="decimal" placeholder="—" value="' + kgTxt(st.kg) + '" aria-label="Carga em kg da série ' + (si + 1) + '">' +
+          '<input type="number" inputmode="numeric" min="0" placeholder="—" value="' + (st.alvo ?? "") + '" aria-label="Meta de ' + (ex.unid === "seg" ? "segundos" : "repetições") + " da série " + (si + 1) + '">';
+        const [ik, ia] = row.querySelectorAll("input");
         ia.oninput = () => (st.alvo = num(ia.value)); ik.oninput = () => (st.kg = num(ik.value));
-        row.querySelector(".tag").onclick = () => { st.tipo = st.tipo === "N" ? "A" : st.tipo === "A" ? "F" : "N"; renderRotEx(); };
-        row.querySelector(".rm").onclick = () => { ex.sets.splice(si, 1); renderRotEx(); };
+        row.querySelector(".tag").onclick = () => menuSerie(ex, si, renderRotEx);
         c.appendChild(row);
       });
-      const add = document.createElement("button"); add.type = "button"; add.className = "ghost"; add.textContent = "+ série";
-      add.onclick = () => { const l = ex.sets[ex.sets.length - 1] || { tipo: "N", alvo: null, kg: null }; ex.sets.push({ tipo: l.tipo === "A" ? "N" : l.tipo, alvo: l.alvo, kg: l.kg }); renderRotEx(); };
-      c.appendChild(add);
-      c.querySelectorAll("[data-u]").forEach((b) => (b.onclick = () => { ex.unid = b.dataset.u; renderRotEx(); }));
-      c.querySelectorAll("[data-mv]").forEach((b) => (b.onclick = () => { const j = ei + Number(b.dataset.mv); if (j < 0 || j >= rotEdit.exercicios.length) return; const a = rotEdit.exercicios; [a[ei], a[j]] = [a[j], a[ei]]; renderRotEx(); }));
-      c.querySelector("[data-rm]").onclick = () => { rotEdit.exercicios.splice(ei, 1); renderRotEx(); };
+      c.appendChild(botaoSerie(() => { const l = ex.sets[ex.sets.length - 1] || { tipo: "N", alvo: null, kg: null }; ex.sets.push({ tipo: l.tipo === "A" ? "N" : l.tipo, alvo: l.alvo, kg: l.kg }); renderRotEx(); }));
       box.appendChild(c);
     });
-    $("rSalvar").textContent = rotEdit.id ? "Salvar alterações" : "Salvar rotina";
   }
   $("rSalvar").addEventListener("click", async () => {
     rotEdit.nome = $("rNome").value.trim();
@@ -851,14 +920,7 @@
     const r = rotEdit.id ? await sb.from("rotinas").update(body).eq("id", rotEdit.id) : await sb.from("rotinas").insert({ ...body, user_id: user.id, ordem: rotinas.length });
     $("rSalvar").disabled = false;
     if (r.error) { toast("Não salvou: " + r.error.message); return; }
-    toast("Rotina salva."); rotEdit = null; await loadAll(); treinoModo("hub");
-  });
-  $("rApagar").addEventListener("click", async () => {
-    const b = $("rApagar");
-    if (b.dataset.c !== "1") { b.dataset.c = "1"; b.textContent = "Confirmar?"; setTimeout(() => { b.dataset.c = ""; b.textContent = "Apagar"; }, 3000); return; }
-    const r = await sb.from("rotinas").delete().eq("id", rotEdit.id);
-    if (r.error) { toast("Não apagou: " + r.error.message); return; }
-    toast("Rotina apagada."); rotEdit = null; await loadAll(); treinoModo("hub");
+    toast("Rotina salva."); rotEdit = null; await loadAll(); treinoModo("hub"); window.scrollTo(0, 0);
   });
 
   // ---------- treino ao vivo ----------
@@ -872,7 +934,8 @@
     const unid = (base && base.unid) || unidPadrao(nome);
     const sets = base && base.sets && base.sets.length ? base.sets.map((s) => ({ tipo: s.tipo || "N", alvo: s.alvo ?? null, kgAlvo: s.kg ?? null, v: null, kg: null, feito: false }))
       : [{ tipo: "N", alvo: null, kgAlvo: null, v: null, kg: null, feito: false }];
-    return { nome, unid, descanso: base && base.descanso != null ? base.descanso : unid === "seg" ? 60 : 90, nota: (base && base.nota) || "", sets };
+    const nota = (base && base.nota) || "";
+    return { nome, unid, descanso: base && base.descanso != null ? base.descanso : unid === "seg" ? 60 : 90, nota, notaRot: nota, sets };
   }
   function iniciarSessao(rot) {
     if (sessao) { treinoModo("sessao"); toast("Já tem um treino em andamento."); return; }
@@ -880,90 +943,87 @@
     store.set(sessao); treinoModo("sessao"); window.scrollTo(0, 0); tick();
   }
   function salvarSessao() { store.set(sessao); }
+  const mudouSessao = () => { salvarSessao(); renderSessao(); };
 
   function renderSessao() {
     if (!sessao) return;
     $("sNome").textContent = sessao.nome;
     $("sNota").value = sessao.nota || "";
-    $("sData").value = sessao.data; $("sData").max = hoje();
-    chips("sChips", (n) => { sessao.exs.push(novoEx(n)); salvarSessao(); renderSessao(); });
+    $("sData").value = sessao.data; $("sData").max = hoje(); $("sDiaAviso").hidden = sessao.data === hoje(); $("sDiaAviso").textContent = "Este treino vai ser salvo em " + fmtDLong(sessao.data) + ".";
     const box = $("sExs"); box.textContent = "";
-    if (!sessao.exs.length) box.innerHTML = '<p class="empty">Adicione o primeiro exercício abaixo.</p>';
+    $("sVazio").hidden = !!sessao.exs.length;
     sessao.exs.forEach((ex, ei) => {
-      const prev = anterior(ex.nome);
+      const prev = anterior(ex.nome), rec = melhorReps(ex.nome), uni = ex.unid === "seg" ? "Segundos" : "Reps";
       const c = document.createElement("div"); c.className = "card ex";
-      const rec = melhorReps(ex.nome);
-      c.innerHTML = '<div class="ex-h">' + fig(ex.nome) + '<div class="ex-n"><b>' + esc(ex.nome) + "</b>" + (rec && ex.unid === "reps" ? '<div class="small muted">recorde: ' + rec.v + " reps</div>" : "") + '</div><div class="ex-tools">' +
-        '<button type="button" data-mv="-1" aria-label="Subir">↑</button><button type="button" data-mv="1" aria-label="Descer">↓</button>' +
-        '<button type="button" class="danger" data-rm="1" aria-label="Remover exercício">✕</button></div></div>' +
-        (ex.nota ? '<p class="small muted">' + esc(ex.nota) + "</p>" : "");
-      c.appendChild(descSelect(ex.descanso, (v) => { ex.descanso = v; salvarSessao(); }));
+      c.innerHTML = cabecaEx(ex, rec && ex.unid === "reps" ? "recorde: " + rec.v + " reps" : "");
+      c.querySelector(".mais").onclick = () => menuEx(sessao.exs, ei, mudouSessao);
+      c.appendChild(pilulas(ex, salvarSessao));
       const h = document.createElement("div"); h.className = "sx h";
-      h.innerHTML = "<span>Série</span><span>Anterior</span><span>kg</span><span>" + (ex.unid === "seg" ? "seg" : "reps") + "</span><span>✓</span>";
+      h.innerHTML = "<span>Série</span><span>Anterior</span><span>+kg</span><span>" + (ex.unid === "seg" ? "Seg" : uni) + '</span><span aria-label="Feita">✓</span>';
       c.appendChild(h);
-      let n = 0;
       ex.sets.forEach((st, si) => {
-        if (st.tipo !== "A") n++;
         const p = prev[si];
-        const prevTxt = p ? (p.v ?? "–") + (ex.unid === "seg" ? "s" : "") + (p.kg ? " × " + fmtKg(p.kg).replace(",0", "") + "kg" : "") : "—";
+        const prevTxt = p ? (p.kg ? kgTxt(p.kg) + "kg " : "") + (ex.unid === "seg" ? (p.v ?? "–") + "s" : "x " + (p.v ?? "–")) : "—";
         const phV = p && p.v != null ? p.v : st.alvo != null ? st.alvo : "";
-        const phK = p && p.kg ? fmtKg(p.kg).replace(",0", "") : st.kgAlvo != null ? fmtKg(st.kgAlvo).replace(",0", "") : "";
+        const phK = p && p.kg ? kgTxt(p.kg) : kgTxt(st.kgAlvo);
         const row = document.createElement("div"); row.className = "sx" + (st.feito ? " done" : "");
-        row.innerHTML = '<button type="button" class="tag ' + st.tipo + '" aria-label="Tipo da série (toque para mudar)">' + (st.tipo === "N" ? n : st.tipo) + "</button>" +
+        row.innerHTML = tagSerie(ex, si) +
           '<span class="prev num">' + prevTxt + "</span>" +
-          '<input type="text" inputmode="decimal" placeholder="' + (phK || "—") + '" value="' + (st.kg != null ? fmtKg(st.kg).replace(",0", "") : "") + '" aria-label="Carga em kg">' +
-          '<input type="number" inputmode="numeric" min="0" placeholder="' + phV + '" value="' + (st.v ?? "") + '" aria-label="' + (ex.unid === "seg" ? "Segundos" : "Repetições") + '">' +
-          '<button type="button" class="ck" aria-label="Marcar série como feita">✓</button>';
+          '<input type="text" inputmode="decimal" placeholder="' + (phK || "—") + '" value="' + kgTxt(st.kg) + '" aria-label="Carga em kg">' +
+          '<input type="number" inputmode="numeric" min="0" placeholder="' + (phV === "" ? "—" : phV) + '" value="' + (st.v ?? "") + '" aria-label="' + (ex.unid === "seg" ? "Segundos" : "Repetições") + '">' +
+          '<button type="button" class="ck" aria-pressed="' + !!st.feito + '" aria-label="Marcar série como feita">✓</button>';
         const [ik, iv] = row.querySelectorAll("input");
         ik.oninput = () => { st.kg = num(ik.value); salvarSessao(); };
         iv.oninput = () => { st.v = num(iv.value); salvarSessao(); };
-        row.querySelector(".tag").onclick = () => { st.tipo = st.tipo === "N" ? "A" : st.tipo === "A" ? "F" : "N"; salvarSessao(); renderSessao(); };
+        row.querySelector(".tag").onclick = () => menuSerie(ex, si, mudouSessao);
         row.querySelector(".ck").onclick = () => {
           if (!st.feito) {
-            if (st.v == null) { const pv = num(iv.placeholder); if (pv == null) { toast("Anote quantas " + (ex.unid === "seg" ? "segundos" : "repetições") + " fez."); iv.focus(); return; } st.v = pv; }
+            if (st.v == null) { const pv = num(iv.placeholder); if (pv == null) { toast("Anote " + (ex.unid === "seg" ? "quantos segundos" : "quantas repetições") + " você fez."); iv.focus(); return; } st.v = pv; }
             if (st.kg == null && ik.placeholder && ik.placeholder !== "—") st.kg = num(ik.placeholder);
             st.feito = true; salvarSessao();
             const r0 = melhorReps(ex.nome);
             if (ex.unid === "reps" && st.tipo !== "A" && r0 && st.v > r0.v) toast("Novo recorde em " + ex.nome + ": " + st.v + "! 🔥");
             if (ex.descanso > 0) iniciarDescanso(ex.descanso);
           } else { st.feito = false; salvarSessao(); }
-          renderSessao(); resumoSessao();
+          renderSessao();
         };
         c.appendChild(row);
       });
-      const add = document.createElement("button"); add.type = "button"; add.className = "ghost"; add.textContent = "+ série";
-      add.onclick = () => { const l = ex.sets[ex.sets.length - 1]; ex.sets.push({ tipo: l && l.tipo !== "A" ? l.tipo : "N", alvo: l ? l.alvo : null, kgAlvo: l ? l.kgAlvo : null, v: null, kg: l ? l.kg : null, feito: false }); salvarSessao(); renderSessao(); };
-      c.appendChild(add);
-      c.querySelectorAll("[data-mv]").forEach((b) => (b.onclick = () => { const j = ei + Number(b.dataset.mv); if (j < 0 || j >= sessao.exs.length) return; const a = sessao.exs; [a[ei], a[j]] = [a[j], a[ei]]; salvarSessao(); renderSessao(); }));
-      c.querySelector("[data-rm]").onclick = () => { sessao.exs.splice(ei, 1); salvarSessao(); renderSessao(); };
+      c.appendChild(botaoSerie(() => { const l = ex.sets[ex.sets.length - 1]; ex.sets.push({ tipo: l && l.tipo !== "A" ? l.tipo : "N", alvo: l ? l.alvo : null, kgAlvo: l ? l.kgAlvo : null, v: null, kg: l ? l.kg : null, feito: false }); mudouSessao(); }));
       box.appendChild(c);
     });
     resumoSessao();
   }
   function resumoSessao() {
     if (!sessao) return;
-    let feitas = 0, vol = 0;
-    sessao.exs.forEach((ex) => ex.sets.forEach((s) => { if (s.feito) { feitas++; if (s.kg && ex.unid === "reps") vol += s.kg * (s.v || 0); } }));
-    $("sResumo").textContent = feitas + (feitas === 1 ? " série feita" : " séries feitas");
-    $("sVolume").textContent = vol ? fmtKg(vol).replace(",0", "") + " kg de carga extra" : "";
+    let feitas = 0, vol = 0, total = 0;
+    sessao.exs.forEach((ex) => ex.sets.forEach((s) => { total++; if (s.feito) { feitas++; if (s.kg && ex.unid === "reps") vol += s.kg * (s.v || 0); } }));
+    $("sResumo").textContent = feitas + (total ? "/" + total : ""); $("sVolume").textContent = (vol ? kgTxt(vol) : 0) + " kg";
+    $("sProg").style.width = (total ? (feitas / total) * 100 : 0) + "%"; return { feitas, total };
   }
   $("sNota").addEventListener("input", () => { if (sessao) { sessao.nota = $("sNota").value; salvarSessao(); } });
-  $("sData").addEventListener("change", () => { const v = $("sData").value; if (sessao && v && v <= hoje()) { sessao.data = v; salvarSessao(); } else if (sessao) $("sData").value = sessao.data; });
-  $("sNovoGo").addEventListener("click", () => { const n = $("sNovo").value.trim(); if (!n) return; sessao.exs.push(novoEx(n)); $("sNovo").value = ""; salvarSessao(); renderSessao(); });
+  $("sData").addEventListener("change", () => { const v = $("sData").value; if (sessao && v && v <= hoje()) { sessao.data = v; mudouSessao(); } else if (sessao) $("sData").value = sessao.data; });
+  $("sAdd").addEventListener("click", () => abrirPicker((l) => { l.forEach(({ nome, unid }) => sessao.exs.push(novoEx(nome, { unid }))); mudouSessao(); }));
+  $("sMin").addEventListener("click", () => go("tabHome"));
+  $("sRelogio").addEventListener("click", () => menu("Descansar agora", [30, 60, 90, 120, 180].map((s) => [fmtDesc(s), () => iniciarDescanso(s)])));
+  function fecharSc() { $("scBg").hidden = $("sc").hidden = true; }
+  $("sConfig").addEventListener("click", () => { $("scBg").hidden = $("sc").hidden = false; });
+  $("scBg").addEventListener("click", fecharSc); $("scFechar").addEventListener("click", fecharSc); $("scOk").addEventListener("click", fecharSc);
 
-  $("sDescartar").addEventListener("click", () => {
-    const b = $("sDescartar");
-    if (b.dataset.c !== "1") { b.dataset.c = "1"; b.textContent = "Toque de novo para descartar"; setTimeout(() => { b.dataset.c = ""; b.textContent = "Descartar treino"; }, 3000); return; }
-    sessao = null; store.set(null); pararDescanso(); treinoModo("hub"); toast("Treino descartado.");
+  $("sDescartar").addEventListener("click", () => menu("Descartar este treino?", [["Sim, descartar", () => { sessao = null; store.set(null); pararDescanso(); treinoModo("hub"); window.scrollTo(0, 0); toast("Treino descartado."); }, "danger"]]));
+  $("sFinalizar").addEventListener("click", () => {
+    const { feitas, total } = resumoSessao();
+    if (!feitas) { toast("Marque pelo menos uma série com ✓ antes de concluir."); return; }
+    if (feitas < total) menu("Você fez " + feitas + " de " + total + " séries. Concluir assim?", [["Concluir treino", finalizar, "sim"]]); else finalizar();
   });
-  $("sFinalizar").addEventListener("click", async () => {
+  async function finalizar() {
     const feitos = [];
     sessao.exs.forEach((ex, oi) => { let k = 0; ex.sets.forEach((s) => { if (!s.feito) return; k++; feitos.push({ ex, oi, s, k }); }); });
-    if (!feitos.length) { toast("Marque pelo menos uma série com ✓ antes de finalizar."); return; }
     const b = $("sFinalizar"); b.disabled = true; destravarSom();
     try {
       const dur = Math.min(4 * 3600, Math.round((Date.now() - sessao.inicio) / 1000)); // esquecido aberto conta no máximo 4 h
-      const notaBase = [sessao.nome !== "Treino livre" ? sessao.nome : "", sessao.nota].filter(Boolean).join(" — ");
+      const notasEx = sessao.exs.filter((x) => x.notaRot != null && x.nota.trim() && x.nota !== x.notaRot).map((x) => x.nome + ": " + x.nota.trim()).join("; "); // só o que foi escrito neste treino
+      const notaBase = [sessao.nome !== "Treino livre" ? sessao.nome : "", sessao.nota, notasEx].filter(Boolean).join(" — ");
       const existente = treinos.find((t) => t.data === sessao.data && t.tipo === "mu");
       let tid, ordemBase = 0;
       if (existente && sessao.tid === existente.id) { tid = existente.id; ordemBase = sessao.ordemBase; } // segunda tentativa: o treino já foi criado, faltam as séries
@@ -986,7 +1046,7 @@
       go("tabHome");
     } catch (err) { toast("Não salvou: " + ((err && err.message) || "tente de novo") + ". Seu treino continua aqui."); if (user) await loadAll(true); }
     b.disabled = false;
-  });
+  }
 
   // ---------- cronômetro de descanso ----------
   let audio = null;
@@ -1011,7 +1071,9 @@
   $("restPular").addEventListener("click", pararDescanso);
 
   function atualizarBanner() {
-    const mostrar = !!sessao && !(tab === "tabTreino" && modo === "sessao");
+    const cheia = tab === "tabTreino" && (modo === "sessao" || modo === "rotina"); // telas cheias: sem cabeçalho nem abas
+    document.body.classList.toggle("cheia", cheia);
+    const mostrar = !!sessao && !cheia;
     $("sessBanner").hidden = !mostrar;
   }
   $("sessBanner").addEventListener("click", () => { draft = null; go("tabTreino"); treinoModo("sessao"); });
@@ -1022,7 +1084,7 @@
     if (!relogio) relogio = setInterval(tick, 500);
     if (sessao) {
       const t = fmtT((Date.now() - sessao.inicio) / 1000);
-      $("sTempo").textContent = t; $("sessBannerT").textContent = t;
+      $("sTempo").textContent = $("sTempo2").textContent = t; $("sessBannerT").textContent = t;
     }
     if (descanso) {
       const rest = (descanso.fim - Date.now()) / 1000;

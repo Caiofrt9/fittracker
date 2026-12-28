@@ -27,8 +27,11 @@ App pessoal do Caio no iPhone pra registrar treinos (muay thai e musculação em
 - Cartão de rotina: **uma imagem só** (`capa-<grupo>.webp`), à direita. O nome da rotina escolhe o grupo; sem pista no nome, vale a maioria dos exercícios (`Exercicios.capa`).
 - Para criar uma nova (`ferramentas/ilustracoes/`): postura e músculos em `boneco.py` (gera cor, cinza e mapa), acabamento com `gerar.sh` no gerador de imagens local (sobre a versão cinza), cor com `pintar.py`. Conferir a postura no olho. Depois, incluir no `exercicios.js` e na lista do `sw.js`.
 
+## Telas de rotina e treino
+Estilo do Hevy (vídeo que ele mandou em 28/12/2026) com as cores do app. Criar rotina, escolher exercício (`#pk`: busca, equipamento, músculo, criar o seu) e treino ao vivo são telas cheias (`body.cheia` esconde cabeçalho e abas). Opções ficam em `menu()` (⋯ da rotina, ⋮ do exercício, toque no número da série). Nota escrita no exercício durante o treino vai para a nota do treino. `exercicios.js` guarda nome, equipamento e grupo de cada exercício ilustrado.
+
 ## Visual
 Preto puro com verde-limão: fontes Sora e Figtree, cartões arredondados e só modo escuro. Verde (`--blue`, nome antigo) é musculação e a cor do app, laranja (`--gold`) é muay thai, vermelho é dia sem treino. Domingo é folga e nunca conta como falta.
 
 ## Testar sem o banco real
-`uv run --no-project --with playwright python testes/telas.py PASTA_DOS_PRINTS [1|2|3|4|5]` (banco falso em `testes/banco-falso.js`) e `node --test testes/`.
+`uv run --no-project --with playwright python testes/telas.py PASTA_DOS_PRINTS [1|2|3|4|5|6]` (banco falso em `testes/banco-falso.js`) e `node --test testes/`.

@@ -1,5 +1,5 @@
 # Testa o app no Chrome com banco falso e tira prints (390x844).
-# uv run --no-project --with playwright python testes/telas.py PASTA_DOS_PRINTS [parte 1, 2, 3, 4 ou 5; sem parte roda tudo]
+# uv run --no-project --with playwright python testes/telas.py PASTA_DOS_PRINTS [parte 1 a 6; sem parte roda tudo]
 import sys, json, pathlib, datetime as dt
 from playwright.sync_api import sync_playwright
 RAIZ = pathlib.Path(__file__).resolve().parent.parent; SAIDA = pathlib.Path(sys.argv[1]); SAIDA.mkdir(parents=True, exist_ok=True)
@@ -41,6 +41,10 @@ with sync_playwright() as p:
     def print_(g, nome, inteira=True): g.clock.run_for(3500) if nome.startswith("fest") else None; g.wait_for_timeout(400); g.screenshot(path=SAIDA / (nome + ".png"), full_page=inteira, timeout=30000)
     def cabe(g, onde): assert g.evaluate("document.documentElement.scrollWidth<=innerWidth"), "transbordou: " + onde
     txt = lambda g, s: g.inner_text(s)
+    def por(g, botao, *nomes):  # escolhe exercícios na tela de busca
+        g.click(botao)
+        for n in nomes: g.fill("#pkBusca", n); g.locator(f'.pk-i[data-n="{n}"] .pk-b').first.click()
+        g.click("#pkOk"); assert g.is_hidden("#pk")
 
     if PARTE in ("", "1"):
         # 1. dia zero: tudo zerado, um toque marca e comemora
@@ -65,7 +69,7 @@ with sync_playwright() as p:
         g = abrir("2027-01-14", historico(dt.date(2027, 1, 14))); cabe(g, "início"); assert txt(g, "#jSeq") == "14" and "chegar a 15" in txt(g, "#jSeqMsg") and g.locator("#jSeqD .ok").count() == 7; print_(g, "2-inicio-em-jogo"); xp0 = txt(g, "#gXp") if g.is_visible("#gXp") else None
         assert g.locator("#hWeek .faltou").count() == 0
         g.click("#jCard"); cabe(g, "jornada"); assert g.locator("#gCh .carta").count() == 12 and g.locator("#gCh .agora").count() + g.locator("#gCh .ok").count() >= 1; print_(g, "3-jornada")
-        g.click("#tabs [data-tab=tabTreino]"); g.click("#hubVazio"); g.fill("#sNovo", "Barra pronada"); g.click("#sNovoGo")
+        g.click("#tabs [data-tab=tabTreino]"); g.click("#hubVazio"); por(g, "#sAdd", "Barra pronada")
         g.locator("#sExs .sx:not(.h) input").nth(1).fill("30"); g.click("#sExs .ck"); g.click("#sFinalizar"); g.wait_for_selector("#fest:not([hidden])"); assert "Recorde: Barra pronada" in txt(g, "#fItens"); print_(g, "fest-2", False); g.click("#fOk"); assert g.is_visible("#tabHome")
         # registro rápido (edição): sem ganho não comemora
         g.click("#tabs [data-tab=tabCal]"); g.click("#cDia [data-ed]"); g.click("#tSalvar"); g.wait_for_timeout(400); assert g.is_hidden("#fest") and g.is_visible("#tabHome")
@@ -97,7 +101,7 @@ with sync_playwright() as p:
         # mudar a data para um dia que já tem o mesmo tipo de treino não passa por cima dele
         antes = g.evaluate("BANCO.series.length"); g.click("#tabs [data-tab=tabCal]"); g.click("#cDia [data-ed]"); g.fill("#tData", "2027-01-02"); g.click("#tSalvar"); g.wait_for_timeout(300); assert "Já existe" in txt(g, "#toast") and g.evaluate("BANCO.series.length") == antes
         # treino ao vivo: falha ao salvar as séries, tentar de novo funciona e não duplica
-        g = abrir("2027-01-14", historico(dt.date(2027, 1, 14))); q = "BANCO.series.length"; antes = g.evaluate(q); g.click("#tabs [data-tab=tabTreino]"); g.click("#hubVazio"); g.fill("#sNovo", "Flexão"); g.click("#sNovoGo"); g.locator("#sExs .sx:not(.h) input").nth(1).fill("5"); g.click("#sExs .ck")
+        g = abrir("2027-01-14", historico(dt.date(2027, 1, 14))); q = "BANCO.series.length"; antes = g.evaluate(q); g.click("#tabs [data-tab=tabTreino]"); g.click("#hubVazio"); por(g, "#sAdd", "Flexão"); g.locator("#sExs .sx:not(.h) input").nth(1).fill("5"); g.click("#sExs .ck")
         g.evaluate("window.FALHAR='insert series'"); g.click("#sFinalizar"); g.wait_for_timeout(400); assert "continua aqui" in txt(g, "#toast") and g.is_visible("#tSessao"); g.evaluate("window.FALHAR=0"); g.click("#sFinalizar"); g.wait_for_selector("#fest:not([hidden])"); assert g.evaluate(q) == antes + 1 and g.evaluate("BANCO.treinos.filter(t=>t.data==='2027-01-14').length") == 1
         # abre com os últimos dados mesmo sem conexão com o banco
         g.click("#fOk"); g.add_init_script("window.FALHAR=1"); g.reload(); g.wait_for_selector("#vApp:not([hidden])"); g.wait_for_timeout(300); assert txt(g, "#jSeq") == "15", txt(g, "#jSeq")
@@ -107,11 +111,11 @@ with sync_playwright() as p:
         for larg in (390, 320):
             b = historico(dt.date(2027, 1, 14)); b["rotinas"] = [{"id": "r1", "nome": "Treino de Costa", "ordem": 0, "exercicios": [ex("Barra supinada"), ex("Treino argolas"), ex("Remada argola aberta")]}, {"id": "r2", "nome": "Treino de Flexão", "ordem": 1, "exercicios": [ex("Flexão"), ex("Flexão Aberta"), ex("Flexão Diamante")]}, {"id": "r3", "nome": "Treino de Perna", "ordem": 2, "exercicios": [ex("Agachamento"), ex("Passada"), ex("Agachamento Búlgaro")]}]
             g = abrir("2027-01-14", b, larg); g.click("#tabs [data-tab=tabTreino]"); g.wait_for_timeout(300); assert g.locator(".rot img").count() == 3 and g.locator(".rot-capa").nth(0).get_attribute("src") == "exercicios/capa-costas.webp"; cabe(g, "rotinas"); print_(g, f"6-rotinas-{larg}")
-            g.locator(".rot .go").nth(0).click(); assert g.locator("#sExs .fig").count() == 2 and g.locator("#sExs .ex").count() == 3; cabe(g, "ao vivo"); print_(g, f"7-ao-vivo-{larg}")
+            g.locator(".rot .go").nth(0).click(); assert g.locator("#sExs button.fig").count() == 2 and g.locator("#sExs .ex").count() == 3; cabe(g, "ao vivo"); print_(g, f"7-ao-vivo-{larg}")
             g.locator("#sExs .fig").nth(0).click(); assert txt(g, "#figT") == "Barra supinada" and "bíceps" in txt(g, "#figAlvo"); g.wait_for_function("figImg.complete&&figImg.naturalWidth>0"); cabe(g, "imagem grande"); print_(g, f"8-imagem-{larg}", False)
-            g.keyboard.press("Escape"); assert g.is_hidden("#figS"); assert g.locator("#sChips img").count() >= 12
+            g.keyboard.press("Escape"); assert g.is_hidden("#figS"); assert g.is_hidden(".tabs") and g.is_hidden(".top")
             assert g.evaluate("[...document.images].filter(i=>i.offsetParent).every(i=>i.complete&&i.naturalWidth)")
-        g = abrir("2027-01-14", b); g.click("#tabs [data-tab=tabTreino]"); g.locator(".rot [data-ed]").nth(2).click(); assert g.locator("#rExs .fig").count() == 3; cabe(g, "editor"); print_(g, "9-editor"); g.click("#rCancelar"); g.click("#fab"); g.click("#fmMarcar"); g.click("#mkDetalhar"); g.locator("#tTipo [data-t=mu]").click(); g.locator("#tChips button", has_text="Mergulho nas argolas").click(); assert g.locator("#tExs .fig").count() == 1; cabe(g, "registro rápido"); print_(g, "10-registro")
+        g = abrir("2027-01-14", b); g.click("#tabs [data-tab=tabTreino]"); g.locator(".rot .mais").nth(2).click(); g.click("#mnB button:nth-child(1)"); assert g.locator("#rExs button.fig").count() == 3; cabe(g, "editor"); print_(g, "9-editor"); g.click("#rCancelar"); g.click("#fab"); g.click("#fmMarcar"); g.click("#mkDetalhar"); g.locator("#tTipo [data-t=mu]").click(); por(g, "#tAdd", "Mergulho nas argolas"); assert g.locator("#tExs .fig").count() == 1; cabe(g, "registro rápido"); print_(g, "10-registro")
     if PARTE in ("", "5"):
         # cardio: à parte do treino, não mexe na sequência; muay thai já conta
         b = historico(dt.date(2027, 1, 14)); b["cardios"] = [{"id": "k1", "data": "2027-01-09", "tipo": "corrida", "minutos": 22, "km": 1.8}]
@@ -126,4 +130,29 @@ with sync_playwright() as p:
         # dia de muay thai: marcar o treino completa o cardio; telas vazia e estreita
         g = abrir("2026-12-28", None, 320); cabe(g, "cardio 320"); assert "já vale" in txt(g, "#kMsg") and "nenhuma" in txt(g, "#kKm"); g.click("#hGo"); g.wait_for_selector("#fest:not([hidden])"); g.click("#fOk"); assert "Feito com o muay thai" in txt(g, "#kMsg"); g.click("#kBts button"); cabe(g, "janela 320")
         g = abrir("2026-12-29", {**historico(dt.date(2026, 12, 28)), "cardios": [{"id": "k", "data": "2026-12-28", "tipo": "corrida", "minutos": 20, "km": 1.5}, {"id": "j", "data": "2026-12-29", "tipo": "corda", "minutos": 10, "km": None}]}); print_(g, "17-cardio-inicio"); g.locator(".cardio").screenshot(path=SAIDA / "18-cartao.png", style="nav,#tabs,#fab{visibility:hidden}")
+    if PARTE in ("", "6"):
+        # criar rotina, escolher exercícios e treino ao vivo nas telas cheias
+        for larg in (390, 320):
+            g = abrir("2027-01-14", historico(dt.date(2027, 1, 14)), larg); g.click("#tabs [data-tab=tabTreino]"); cabe(g, "hub"); g.click("#hubNova"); assert txt(g, "#rTit") == "Criar rotina" and g.is_visible("#rVazio") and g.is_hidden(".tabs"); cabe(g, "rotina vazia"); print_(g, f"20-criar-rotina-{larg}", False)
+            g.click("#rSalvar"); assert "nome" in txt(g, "#toast"); g.fill("#rNome", "Treino de Peito"); g.click("#rSalvar"); assert "pelo menos um" in txt(g, "#toast")
+            g.click("#rAdd"); assert "Exercícios recentes" in txt(g, "#pkLista") and g.is_hidden("#pkOkBox"); g.wait_for_timeout(200); g.clock.run_for(3000); cabe(g, "escolher"); print_(g, f"21-escolher-{larg}", False)
+            g.select_option("#pkMusc", "peito"); assert g.locator(".pk-i").count() == 3; g.select_option("#pkEquip", "argolas"); assert g.locator(".pk-i").count() == 1; g.select_option("#pkMusc", ""); g.select_option("#pkEquip", "")
+            g.fill("#pkBusca", "bulgaro"); assert g.locator(".pk-i").count() == 1; g.fill("#pkBusca", "push up"); assert "Flexão" in txt(g, "#pkLista"); g.fill("#pkBusca", "xyz"); assert "Nenhum" in txt(g, "#pkLista"); g.fill("#pkBusca", "")
+            g.locator('.pk-i[data-n="Flexão"] .pk-b').first.click(); assert g.locator(".pk-i.sel").count() == 2  # aparece em recentes e em todos
+            g.locator('.pk-i[data-n="Flexão diamante"] .pk-b').click(); g.locator('.pk-i[data-n="Flexão diamante"] .pk-info').click(); assert txt(g, "#figT") == "Flexão diamante"; g.keyboard.press("Escape"); assert g.is_visible("#pk") and g.is_hidden("#figS")
+            g.fill("#pkBusca", "Isometria na parede"); g.click("#pkCriar"); assert g.input_value("#crNome") == "Isometria na parede"; g.click("#crUnid [data-u=seg]"); g.click("#cr [type=submit]"); assert txt(g, "#pkOk") == "Adicionar 3 exercícios"; g.fill("#pkBusca", "flex"); print_(g, f"22-escolhidos-{larg}", False); g.click("#pkOk")
+            assert g.locator("#rExs .ex").count() == 3 and "SEGUNDOS" in txt(g, "#rExs .ex:nth-child(3)").upper(); e = g.locator("#rExs .ex").nth(0); e.locator("input[type=number]").nth(0).fill("12"); e.locator(".tag").nth(0).click(); g.click("#mnB button:nth-child(2)"); assert e.locator(".tag").all_inner_texts() == ["A", "1", "2"]
+            e.locator(".tag").nth(2).click(); g.click("#mnB .danger"); assert e.locator(".tag").count() == 2; e.locator(".mais-serie").click(); assert e.locator(".tag").count() == 3; e.locator(".mais").click(); print_(g, f"23-menu-{larg}", False); g.locator("#mnB button", has_text="Descer").click(); assert txt(g, "#rExs .ex:nth-child(2) .ex-n") == "Flexão"
+            g.locator("#rExs .pil", has_text="Nota").nth(1).click(); g.locator("#rExs .pils input").nth(1).fill("descer devagar"); cabe(g, "editor"); print_(g, f"24-rotina-{larg}")
+            g.click("#rCancelar"); assert g.is_visible("#mn"); g.click("#mnB .sair"); g.click("#rSalvar"); g.wait_for_selector("#tHub:not([hidden])"); r = g.evaluate("BANCO.rotinas[0]"); assert [x["nome"] for x in r["exercicios"]] == ["Flexão diamante", "Flexão", "Isometria na parede"] and r["exercicios"][2]["unid"] == "seg" and r["exercicios"][1]["sets"][0] == {"tipo": "A", "alvo": 12, "kg": None}, r
+            # começa pela rotina, marca séries, minimiza, volta e conclui sem fazer tudo
+            g.click(".rot .go"); assert txt(g, "#sResumo") == "0/9"; f = g.locator("#sExs .ex").nth(1); assert f.locator(".prev").nth(0).inner_text().startswith("x ") and f.locator(".pils input").input_value() == "descer devagar"
+            f.locator(".pils input").fill("ombro cansou"); f.locator(".ck").nth(0).click(); f.locator(".ck").nth(1).click(); assert txt(g, "#sResumo") == "2/9" and g.is_visible("#restBar"); cabe(g, "ao vivo"); g.clock.run_for(3000); g.evaluate("scrollTo(0,0)"); print_(g, f"25-treino-{larg}", False)
+            g.click("#restPular"); g.click("#sMin"); assert g.is_visible("#tabHome") and g.is_visible(".tabs") and g.is_visible("#sessBanner"); g.click("#sessBanner"); assert g.is_visible("#sExs") and g.is_hidden(".tabs"); g.click("#sRelogio"); g.click("#mnB button:nth-child(1)"); assert g.is_visible("#restBar"); g.click("#restPular")
+            g.click("#sConfig"); g.fill("#sData", "2027-01-06"); g.fill("#sNota", "pesado"); g.click("#scOk"); assert "6 de janeiro" in txt(g, "#sDiaAviso"); g.evaluate("scrollTo(0,1e6)"); print_(g, f"26-treino-fim-{larg}", False)
+            g.click("#sFinalizar"); assert "2 de 9" in txt(g, "#mnT"); g.click("#mnB .sim"); g.wait_for_selector("#tabHome:not([hidden])"); g.wait_for_function("BANCO.treinos.some(t=>t.data==='2027-01-06')"); assert g.evaluate("BANCO.treinos.find(t=>t.data==='2027-01-06').nota") == "Treino de Peito — pesado — Flexão: ombro cansou"; assert g.is_visible(".tabs")
+            if g.is_visible("#fest"): g.click("#fOk")
+            # duplicar, apagar com confirmação, lista de exercícios e descartar
+            g.click("#tabs [data-tab=tabTreino]"); g.click(".rot .mais"); g.locator("#mnB button", has_text="Duplicar").click(); g.click("#rSalvar"); g.wait_for_function("document.querySelectorAll('.rot').length===2"); g.locator(".rot .mais").nth(1).click(); g.click("#mnB .danger"); assert g.evaluate("BANCO.rotinas.length") == 2; g.click("#mnB .danger"); g.wait_for_function("BANCO.rotinas.length===1&&document.querySelectorAll('.rot').length===1")
+            g.click("#hubExs"); g.locator(".pk-b").first.click(); assert g.is_visible("#figS"); g.keyboard.press("Escape"); g.click("#pkSair"); assert g.is_visible("#tHub"); g.click("#hubVazio"); assert g.is_visible("#sVazio"); g.click("#sDescartar"); g.click("#mnB .danger"); assert g.is_visible("#tHub") and g.evaluate("localStorage.ft_sessao") is None
     print("erros de console:", erros); assert not erros; print("OK")
