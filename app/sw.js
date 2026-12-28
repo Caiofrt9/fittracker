@@ -1,7 +1,6 @@
 // Guarda os arquivos do app para abrir rápido; os dados sempre vêm do Supabase.
-const CACHE = "fittracker-v15";
-const SHELL = ["./", "styles.css", "jogo.js", "exercicios.js", "app.js", "config.js", "manifest.webmanifest", "icons/fit-180.png", "icons/fit-192.png",
-  "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"]
+const CACHE = "fittracker-v16";
+const SHELL = ["./", "styles.css", "jogo.js", "exercicios.js", "app.js", "config.js", "banco-local.js", "manifest.webmanifest", "icons/fit-180.png", "icons/fit-192.png"]
   .concat(["barra-pronada", "barra-supinada", "negativa-na-barra", "barra-escapular", "remada-nas-argolas", "remada-argola-aberta", "face-pull", "dead-hang", "rosca-direta", "flexao", "flexao-aberta", "flexao-diamante", "mergulho-nas-argolas", "prancha", "agachamento", "passada", "agachamento-bulgaro",
     "capa-costas", "capa-peito", "capa-perna", "capa-braco", "capa-abdomen"].map((n) => "exercicios/" + n + ".webp"))
   .concat(["tempo", "folia", "hidra", "guardiao", "colosso", "gelo", "kraken", "cao", "sombra", "ceifador", "gravidade", "ceia"].map((n) => "chefes/" + n + ".webp"));

@@ -104,6 +104,25 @@
     }
     $("aGo").disabled = false;
   });
+  // ---------- sem conta: cópia dos dados ----------
+  if (cfg.semConta) {
+    $("ajDados").hidden = false; $("ajConta").hidden = $("fSenha").hidden = true;
+    $("ajCopia").addEventListener("click", async () => {
+      const nome = "fittracker-" + hoje() + ".json", f = new File([BancoLocal.copia()], nome, { type: "application/json" });
+      if (navigator.canShare && navigator.canShare({ files: [f] })) { try { await navigator.share({ files: [f] }); return; } catch (e) { if (e.name === "AbortError") return; } }
+      const a = document.createElement("a"); a.href = URL.createObjectURL(f); a.download = nome; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    });
+    $("ajRest").addEventListener("click", () => $("ajArq").click());
+    $("ajArq").addEventListener("change", async () => {
+      const f = $("ajArq").files[0]; if (!f) return;
+      try {
+        const r = BancoLocal.restaurar(await f.text()); await loadAll();
+        toast(r.treinos + r.rotinas + r.pesagens ? "Voltaram " + plural(r.treinos, "treino", "treinos") + ", " + plural(r.rotinas, "rotina", "rotinas") + " e " + plural(r.pesagens, "pesagem", "pesagens") + "." : "Você já tem tudo o que está nessa cópia.");
+      } catch (e) { toast("Esse arquivo não é uma cópia do FitTracker."); }
+      $("ajArq").value = "";
+    });
+  }
+
   // ---------- senha ----------
   $("aEsqueci").addEventListener("click", async () => {
     const m = $("aMsg"), email = $("aEmail").value.trim(); m.className = "msg";
@@ -133,6 +152,7 @@
   // ---------- dados ----------
   // Cópia dos últimos dados no aparelho: a tela abre na hora, enquanto os atuais chegam
   function abrirGuardado() {
+    if (cfg.semConta) return; // os dados já estão no aparelho
     try { const g = JSON.parse(localStorage.getItem("ft_dados") || "null"); if (!g || g.uid !== user.id) return; ({ pesos, treinos, rotinas, metaKg } = g); renderAll(); } catch (e) {}
   }
   async function loadAll(quieto) {
@@ -151,7 +171,7 @@
       treinos = (t.data || []).map((r) => ({ ...r, series: (r.series || []).sort((a, b) => a.ordem - b.ordem || a.serie - b.serie) }));
       if (c.data && c.data.meta_kg != null) metaKg = Number(c.data.meta_kg);
       $("topNote").textContent = ""; carregou = true;
-      try { localStorage.setItem("ft_dados", JSON.stringify({ uid: user.id, pesos, treinos, rotinas, metaKg })); } catch (e) {}
+      if (!cfg.semConta) try { localStorage.setItem("ft_dados", JSON.stringify({ uid: user.id, pesos, treinos, rotinas, metaKg })); } catch (e) {}
     } catch (err) {
       $("topNote").textContent = "sem conexão";
       if (!quieto) toast("Não consegui carregar seus dados. Confira a internet.");
