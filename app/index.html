@@ -56,6 +56,39 @@
     <main>
       <!-- INÍCIO -->
       <section id="tabHome" class="tab">
+        <button type="button" class="card nivel" id="jCard" aria-label="Ver sua jornada">
+          <span class="anel" id="jAnel"><b class="num" id="jNivel">1</b><small>nível</small></span>
+          <span class="nivel-txt">
+            <strong id="jTitulo">Iniciante</strong>
+            <span class="small muted num" id="jFalta"></span>
+            <span class="selos"><span class="selo fogo" id="jSeq"></span><span class="selo" id="jEsc"></span><span class="selo ac" id="jMult" hidden></span></span>
+          </span>
+          <i class="seta" aria-hidden="true">›</i>
+        </button>
+        <div class="card today">
+          <div class="row-between"><span class="lbl">Hoje</span><span class="small muted num" id="hHojeXp"></span></div>
+          <h2 id="hHoje">—</h2>
+          <p class="small muted" id="hHojeD"></p>
+          <button class="go marcar" id="hGo" type="button">Marcar treino</button>
+          <div class="btns"><button class="ghost grow" id="hSeries" type="button">Anotar séries</button><button class="ghost grow" id="hPesar" type="button">Registrar peso</button></div>
+        </div>
+        <div class="card">
+          <div class="row-between"><h2>Missões de hoje</h2><span class="small muted num" id="jMisN"></span></div>
+          <div class="missoes" id="jMis"></div>
+          <p class="small muted" id="jBau"></p>
+        </div>
+        <div class="card">
+          <div class="row-between"><h2>Esta semana</h2><span class="small muted" id="hSemana"></span></div>
+          <div class="week" id="hWeek"></div>
+          <p class="small muted">Toque num dia para marcar ou ver o treino.</p>
+          <div class="desafio" id="jDes"></div>
+        </div>
+        <div class="card pend" id="hPend" hidden>
+          <div class="row-between"><h2>Esqueceu de marcar?</h2><span class="small muted" id="hPendN"></span></div>
+          <p class="small muted">Dias dos últimos 7 sem treino registrado. Marcar recupera sua sequência.</p>
+          <div class="chips" id="hPendDias"></div>
+        </div>
+        <div class="card chefe" id="jChefe"></div>
         <div class="card goal">
           <div class="row-between"><span class="lbl">Meta: <span id="hMeta">80</span> kg</span><span class="num small" id="hMetaTxt"></span></div>
           <div class="bar"><i id="hFill"></i></div>
@@ -67,21 +100,23 @@
           <div class="stat"><span class="lbl">Treinos no mês</span><b class="num" id="hMes">0</b><span class="small muted" id="hMesD"></span></div>
           <div class="stat"><span class="lbl">Recordes</span><div class="recs"><div><b class="num" id="hBar">—</b><span class="small muted">barras</span></div><div><b class="num" id="hFlex">—</b><span class="small muted">flexões</span></div></div></div>
         </div>
-        <div class="card">
-          <div class="row-between"><h2>Esta semana</h2><span class="small muted" id="hSemana"></span></div>
-          <div class="week" id="hWeek"></div>
-          <p class="small muted">Toque num dia para marcar ou ver o treino.</p>
+      </section>
+
+      <!-- JORNADA -->
+      <section id="tabJogo" class="tab" hidden>
+        <div class="stats">
+          <div class="stat"><span class="lbl">Pontos</span><b class="num" id="gXp">0</b><span class="small muted" id="gXpD"></span></div>
+          <div class="stat"><span class="lbl">Melhor sequência</span><b class="num" id="gSeq">0</b><span class="small muted">dias de treino</span></div>
         </div>
-        <div class="card pend" id="hPend" hidden>
-          <div class="row-between"><h2>Esqueceu de marcar?</h2><span class="small muted" id="hPendN"></span></div>
-          <p class="small muted">Dias dos últimos 7 sem treino registrado. Toque para marcar.</p>
-          <div class="chips" id="hPendDias"></div>
-        </div>
-        <div class="card today">
-          <span class="lbl">Hoje</span>
-          <h2 id="hHoje">—</h2>
-          <p class="small muted" id="hHojeD"></p>
-          <div class="btns"><button class="go" id="hGo" type="button">Registrar treino</button><button class="ghost" id="hPesar" type="button">Registrar peso</button></div>
+        <div class="card"><h2>Títulos</h2><ol class="trilha" id="gTit"></ol></div>
+        <div class="card"><div class="row-between"><h2>Conquistas</h2><span class="small muted num" id="gConqN"></span></div><div class="medalhas" id="gConq"></div></div>
+        <div class="card"><h2>Últimos pontos</h2><ul class="list" id="gExt"></ul></div>
+        <div class="card regras small muted">
+          <h2>Como funciona</h2>
+          <p><b>Pontos:</b> treino vale 50 (outro, 30), seguir o plano +20, cada série +3 (até 60 por dia) e recorde +40.</p>
+          <p><b>Sequência:</b> cada dia treinado soma 1. A folga de domingo não quebra. Com 3, 7, 14 e 30 dias, os treinos valem ×1,1, ×1,25, ×1,5 e ×2.</p>
+          <p><b>Escudo:</b> cobre um dia perdido. Você começa com 1, ganha outro a cada 7 dias de sequência e guarda até 2.</p>
+          <p><b>Chefe do mês:</b> todo ponto que você ganha tira vida dele.</p>
         </div>
       </section>
 
@@ -222,6 +257,9 @@
           <p id="ajEmail"></p>
           <button class="ghost" id="ajSair" type="button">Sair</button>
         </div>
+        <div class="card">
+          <label class="liga"><span><b>Som ao ganhar pontos</b><span class="small muted">Toca quando você marca um treino.</span></span><input type="checkbox" id="ajSom"></label>
+        </div>
         <div class="card small muted">
           <p>Plano semanal: muay thai seg · qua · sex, musculação ter · qui · sáb, descanso no domingo. Dias passados sem nenhum treino aparecem em vermelho.</p>
         </div>
@@ -274,10 +312,22 @@
       <button type="button" class="go grow" id="mkSalvar" disabled>Marcar treino</button>
     </div>
   </div>
+  <div class="fest" id="fest" role="dialog" aria-modal="true" aria-labelledby="fXp" hidden>
+    <div class="confete" id="fConf" aria-hidden="true"></div>
+    <div class="fest-in">
+      <div class="fest-topo" id="fTopo"></div>
+      <b class="fest-xp num" id="fXp"></b>
+      <ul class="fest-itens" id="fItens"></ul>
+      <div class="fest-nivel"><div class="row-between small num"><span id="fNivel"></span><span class="muted" id="fNivelXp"></span></div><div class="bar"><i id="fBar"></i></div></div>
+      <div class="fest-novas" id="fNovas"></div>
+      <button type="button" class="go" id="fOk">Continuar</button>
+    </div>
+  </div>
   <div class="toast" id="toast" role="status" hidden></div>
 
   <script src="config.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+  <script src="jogo.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

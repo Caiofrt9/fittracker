@@ -33,6 +33,7 @@
   let draft = null;
   let authMode = "in";
   let exSel = null;
+  let jogo = null, carregou = false; // carregou: os dados reais já chegaram ao menos uma vez
   let rotinas = [], bancoNovo = true, sessao = null, rotEdit = null, descanso = null;
 
   // ---------- início ----------
@@ -114,7 +115,7 @@
       pesos = (p.data || []).map((r) => ({ ...r, kg: Number(r.kg) }));
       treinos = (t.data || []).map((r) => ({ ...r, series: (r.series || []).sort((a, b) => a.ordem - b.ordem || a.serie - b.serie) }));
       if (c.data && c.data.meta_kg != null) metaKg = Number(c.data.meta_kg);
-      $("topNote").textContent = "";
+      $("topNote").textContent = ""; carregou = true;
     } catch (err) {
       $("topNote").textContent = "sem conexão";
       toast("Não consegui carregar seus dados. Confira a internet.");
@@ -135,7 +136,7 @@
   }
 
   // ---------- navegação ----------
-  const TITLES = { tabHome: "Início", tabTreino: "Treinar", tabCal: "Calendário", tabEvo: "Evolução", tabAj: "Ajustes" };
+  const TITLES = { tabHome: "Início", tabTreino: "Treinar", tabCal: "Calendário", tabEvo: "Evolução", tabAj: "Ajustes", tabJogo: "Jornada" };
   let tab = "tabHome";
   function go(t) {
     tab = t;
@@ -159,7 +160,114 @@
   $("fmPeso").addEventListener("click", () => { fabMenu(false); setEvoMode("peso"); go("tabEvo"); setTimeout(() => $("pKg").focus(), 50); });
   $("fmAjustes").addEventListener("click", () => { fabMenu(false); go("tabAj"); });
 
-  function renderAll() { renderHome(); renderCal(); renderPeso(); renderExEvo(); renderHub(); $("mKg").value = fmtKg(metaKg); }
+  function renderAll() { calcularJogo(); renderHome(); renderJogo(); renderCal(); renderPeso(); renderExEvo(); renderHub(); $("mKg").value = fmtKg(metaKg); }
+
+  // =====================================================================
+  // JOGO: telas e comemoração (as contas ficam em jogo.js)
+  // =====================================================================
+  function calcularJogo() { jogo = Jogo.calcular({ treinos, pesos, hoje: hoje(), inicio: cfg.jogoInicio || hoje(), plan: PLAN }); }
+  function coberto(s) { return !!jogo && jogo.congelados.includes(s); }
+  const plural = (n, um, varios) => n + " " + (n === 1 ? um : varios);
+  const barra = (v, max) => '<div class="bar"><i style="width:' + Math.min(100, (v / max) * 100) + '%"></i></div>';
+  const fmtN = (n) => n.toLocaleString("pt-BR");
+
+  function renderJogo() {
+    const j = jogo;
+    $("jNivel").textContent = j.nivel; $("jTitulo").textContent = j.titulo;
+    $("jAnel").style.setProperty("--p", (j.noNivel / j.precisa) * 100 + "%");
+    $("jFalta").textContent = "faltam " + fmtN(j.precisa - j.noNivel) + " para o nível " + (j.nivel + 1);
+    $("jSeq").textContent = "🔥 " + plural(j.seq, "dia", "dias"); $("jSeq").classList.toggle("zero", !j.seq);
+    $("jEsc").textContent = "🛡️ " + j.escudos; $("jEsc").setAttribute("aria-label", plural(j.escudos, "escudo", "escudos"));
+    $("jMult").hidden = j.mult === 1; $("jMult").textContent = "×" + String(j.mult).replace(".", ",");
+
+    const ok = j.missoes.filter((m) => m.ok).length, m = $("jMis"); m.textContent = "";
+    $("jMisN").textContent = ok + " de " + j.missoes.length;
+    j.missoes.forEach((x) => {
+      const b = document.createElement("button"); b.type = "button"; b.className = "missao" + (x.ok ? " ok" : ""); b.disabled = x.ok;
+      b.innerHTML = '<span class="mi-ck" aria-hidden="true">' + (x.ok ? "✓" : "") + "</span><span>" + esc(x.texto) + (x.alvo > 1 && !x.ok ? ' <small class="muted num">' + x.v + "/" + x.alvo + "</small>" : "") + '</span><b class="num">+' + x.xp + "</b>";
+      b.setAttribute("aria-label", x.texto + (x.ok ? ", feita" : ", vale " + x.xp + " pontos"));
+      b.onclick = () => irMissao(x.id); m.appendChild(b);
+    });
+    $("jBau").textContent = ok === j.missoes.length ? "Tudo feito hoje: +" + j.bau + " de bônus. Amanhã tem mais." : "Complete todas para ganhar +" + j.bau + " de bônus.";
+
+    const d = j.desafio;
+    $("jDes").hidden = !d;
+    if (d) $("jDes").innerHTML = '<div class="row-between"><span><span class="lbl">Desafio da semana</span><br><b>' + d.texto + '</b></span><b class="num ' + (d.ok ? "good" : "") + '">' + (d.ok ? "✓ +" : "+") + d.xp + "</b></div>" + barra(d.v, d.alvo) + '<span class="small muted num">' + d.v + " de " + d.alvo + " " + d.u + "</span>";
+    const c = j.chefe;
+    $("jChefe").hidden = !c; $("jChefe").classList.toggle("morto", !!c && c.derrotado);
+    if (c) $("jChefe").innerHTML = '<div class="chefe-l"><span class="chefe-ic" aria-hidden="true">' + c.icone + '</span><div><span class="lbl">Chefe do mês</span><h2>' + c.nome + '</h2><span class="small muted num">' + (c.derrotado ? "Derrotado! Você ganhou +" + c.xp + "." : "vida " + fmtN(c.resta) + " de " + fmtN(c.vida)) + "</span></div></div>" + (c.derrotado ? "" : barra(c.resta, c.vida) + '<span class="small muted">Cada ponto que você ganha tira 1 de vida. Prêmio: +' + c.xp + ".</span>");
+
+    // Jornada
+    $("gXp").textContent = fmtN(j.xp); $("gXpD").textContent = "nível " + j.nivel + " · " + j.titulo; $("gSeq").textContent = j.melhorSeq;
+    $("gTit").innerHTML = Jogo.TITULOS.map(([n, nome]) => '<li class="' + (j.nivel >= n ? "ok" : "") + (nome === j.titulo ? " atual" : "") + '"><b>' + nome + '</b><span class="small num">nível ' + n + "</span></li>").join("");
+    $("gConqN").textContent = j.conquistas.filter((x) => x.ok).length + " de " + j.conquistas.length;
+    $("gConq").innerHTML = j.conquistas.map((x) => '<div class="medalha' + (x.ok ? " ok" : "") + '"><span class="med-ic" aria-hidden="true">' + x.icone + "</span><b>" + x.nome + '</b><span class="small muted">' + x.desc + "</span>" + (x.ok ? "" : '<span class="small muted num">' + fmtN(x.v) + "/" + fmtN(x.alvo) + "</span>") + "</div>").join("");
+    const ult = j.extrato.slice(-12).reverse();
+    $("gExt").innerHTML = ult.length ? ult.map((e) => "<li><span>" + esc(e.nome) + '<br><span class="small muted num">' + fmtD(e.data) + '</span></span><b class="num good">+' + e.xp + "</b></li>").join("") : '<li class="empty">Marque um treino para ganhar os primeiros pontos.</li>';
+    $("ajSom").checked = somLigado();
+  }
+  $("jCard").addEventListener("click", () => go("tabJogo"));
+  function irMissao(id) {
+    if (id === "pesar") { $("hPesar").click(); return; }
+    if (id === "treinar") { abrirMarcar(hoje()); return; }
+    if (id === "nota") { if (treinosDoDia(hoje()).length) { openDraft(hoje()); go("tabTreino"); $("tNota").focus(); } else { abrirMarcar(hoje()); $("mkNota").focus(); } return; }
+    if (id === "descanso") { toast("Essa conta sozinha: 4 dias treinados de domingo a sábado."); return; }
+    draft = null; go("tabTreino");
+  }
+
+  // ---------- som ----------
+  function somLigado() { try { return localStorage.getItem("ft_som") !== "0"; } catch (e) { return true; } }
+  $("ajSom").addEventListener("change", () => { try { localStorage.setItem("ft_som", $("ajSom").checked ? "1" : "0"); } catch (e) {} if ($("ajSom").checked) { destravarSom(); fanfarra(false); } });
+  function destravarSom() { // o iPhone só libera som a partir de um toque
+    if (!somLigado()) return;
+    try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); if (audio.state === "suspended") audio.resume(); } catch (e) {}
+  }
+  function fanfarra(grande) {
+    if (navigator.vibrate) { try { navigator.vibrate(grande ? [60, 40, 60, 40, 160] : 60); } catch (e) {} }
+    if (!somLigado() || !audio) return;
+    try {
+      (grande ? [523, 659, 784, 1047, 1319] : [659, 784, 1047]).forEach((f, i) => {
+        const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + i * 0.09;
+        o.type = "triangle"; o.frequency.value = f; o.connect(g); g.connect(audio.destination);
+        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.22, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.3); o.start(t); o.stop(t + 0.32);
+      });
+    } catch (e) {}
+  }
+
+  // ---------- comemoração ----------
+  async function recarregarEComemorar() {
+    const antes = carregou ? jogo : null; await loadAll();
+    if (!antes) return false;
+    const g = Jogo.ganhos(antes, jogo);
+    if (g.xp <= 0) return false;
+    comemorar(g); return true;
+  }
+  let contagem = null, focoAntes = null;
+  function comemorar(g) {
+    const j = jogo, calmo = window.matchMedia("(prefers-reduced-motion:reduce)").matches, grande = g.subiu || g.novas.length > 0;
+    clearTimeout(toastT); $("toast").hidden = true;
+    $("fTopo").innerHTML = g.subiu ? '<span class="lbl">Subiu de nível</span><strong>Nível ' + j.nivel + "</strong><span>" + j.titulo + "</span>" : j.seq > 1 ? "<strong>🔥 " + j.seq + "</strong><span>dias em sequência</span>" : "<strong>Boa!</strong>";
+    const soma = {}; g.itens.forEach((e) => (soma[e.nome] = (soma[e.nome] || 0) + e.xp));
+    $("fItens").innerHTML = Object.keys(soma).map((n, i) => '<li style="--i:' + i + '"><span>' + esc(n) + '</span><b class="num">+' + soma[n] + "</b></li>").join("");
+    $("fNivel").textContent = "Nível " + j.nivel; $("fNivelXp").textContent = fmtN(j.noNivel) + " de " + fmtN(j.precisa);
+    $("fNovas").innerHTML = g.novas.map((c) => '<div class="medalha ok"><span class="med-ic" aria-hidden="true">' + c.icone + "</span><b>" + c.nome + '</b><span class="small muted">' + c.desc + "</span></div>").join("");
+    $("fBar").style.width = "0"; $("fConf").textContent = "";
+    focoAntes = document.activeElement; $("fest").hidden = false; $("fest").scrollTop = 0; $("fOk").focus({ preventScroll: true });
+    requestAnimationFrame(() => requestAnimationFrame(() => ($("fBar").style.width = (j.noNivel / j.precisa) * 100 + "%")));
+    clearInterval(contagem);
+    if (calmo) $("fXp").textContent = "+" + g.xp + " pontos";
+    else {
+      const t0 = Date.now();
+      const passo = () => { const p = Math.min(1, (Date.now() - t0) / 700); $("fXp").textContent = "+" + Math.round(g.xp * p) + " pontos"; if (p === 1) clearInterval(contagem); };
+      passo(); contagem = setInterval(passo, 30);
+      const cores = ["#a3e635", "#ff8a3d", "#f4f6f2", "#5f8f1c"];
+      for (let i = 0; i < (grande ? 70 : 28); i++) { const p = document.createElement("i"); p.style.cssText = "left:" + Math.random() * 100 + "%;background:" + cores[i % 4] + ";animation-delay:" + Math.random() * 0.5 + "s;animation-duration:" + (1.6 + Math.random() * 1.4) + "s"; $("fConf").appendChild(p); }
+    }
+    fanfarra(grande);
+  }
+  function fecharFest() { if ($("fest").hidden) return; clearInterval(contagem); $("fest").hidden = true; if (focoAntes && focoAntes.isConnected) focoAntes.focus({ preventScroll: true }); }
+  $("fOk").addEventListener("click", fecharFest);
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") fecharFest(); else if (e.key === "Tab" && !$("fest").hidden) { e.preventDefault(); $("fOk").focus(); } });
 
   // ---------- INÍCIO ----------
   function renderHome() {
@@ -195,9 +303,9 @@
       const d = new Date(d0); d.setDate(d0.getDate() + i); const s = iso(d); const ts = treinosDoDia(s);
       if (ts.length) feitos++;
       const el = document.createElement("button"); el.type = "button";
-      el.className = "wd" + (ts.length ? " " + (ts.find((t) => t.tipo === "mt") ? "mt" : ts[0].tipo) : faltou(s) ? " faltou" : "") + (s === hoje() ? " hoje" : "") + (s > hoje() ? " futuro" : "");
-      el.innerHTML = "<i><em>" + d.getDate() + "</em></i><span>" + DOW[i] + "</span>";
-      el.setAttribute("aria-label", fmtDLong(s) + (ts.length ? ": " + ts.map((t) => NOME[t.tipo]).join(" + ") : faltou(s) ? ": sem treino" : ""));
+      el.className = "wd" + (ts.length ? " " + (ts.find((t) => t.tipo === "mt") ? "mt" : ts[0].tipo) : coberto(s) ? " coberto" : faltou(s) && PLAN[i] ? " faltou" : "") + (s === hoje() ? " hoje" : "") + (s > hoje() ? " futuro" : "");
+      el.innerHTML = "<i><em>" + d.getDate() + "</em></i><span>" + (coberto(s) ? "🛡️" : DOW[i]) + "</span>";
+      el.setAttribute("aria-label", fmtDLong(s) + (ts.length ? ": " + ts.map((t) => NOME[t.tipo]).join(" + ") : coberto(s) ? ": escudo usado" : faltou(s) && PLAN[i] ? ": sem treino" : ""));
       if (s <= hoje()) el.onclick = () => abrirMarcar(s);
       w.appendChild(el);
     }
@@ -213,14 +321,29 @@
 
     // hoje
     const plan = PLAN[new Date().getDay()], ts = treinosDoDia(hoje());
-    if (ts.length) { $("hHoje").textContent = ts.map((t) => NOME[t.tipo]).join(" + ") + " feito ✓"; $("hHojeD").textContent = "Bom trabalho. Toque para editar ou adicionar exercícios."; $("hGo").textContent = "Ver treino de hoje"; }
-    else if (plan) { $("hHoje").textContent = NOME[plan]; $("hHojeD").textContent = plan === "mt" ? "Treino de muay thai às 19h." : "Comece pela barra fixa pronada, ainda descansado."; $("hGo").textContent = "Registrar treino"; }
-    else { $("hHoje").textContent = "Descanso"; $("hHojeD").textContent = "Domingo é dia de recuperar. Se treinar mesmo assim, registre."; $("hGo").textContent = "Registrar treino"; }
+    const xpHoje = jogo ? jogo.extrato.filter((e) => e.data === hoje()).reduce((s, e) => s + e.xp, 0) : 0;
+    $("hHojeXp").textContent = xpHoje ? "+" + xpHoje + " pontos" : "";
+    $("hGo").classList.toggle("feito", !!ts.length);
+    if (ts.length) { $("hHoje").textContent = ts.map((t) => NOME[t.tipo]).join(" + ") + " feito ✓"; $("hHojeD").textContent = "Bom trabalho. Ainda dá para completar as missões."; $("hGo").textContent = "Ver treino de hoje"; }
+    else if (plan) {
+      $("hHoje").textContent = NOME[plan];
+      $("hHojeD").textContent = plan === "mt" ? "Treino de muay thai às 19h." : "Comece pela barra fixa pronada, ainda descansado.";
+      $("hGo").innerHTML = "Já treinei <span>+" + Jogo.valorTreino(plan, true, jogo ? jogo.hojeMult : 1) + " pontos</span>";
+    }
+    else { $("hHoje").textContent = "Descanso"; $("hHojeD").textContent = "Domingo é dia de recuperar e não quebra sua sequência."; $("hGo").textContent = "Treinei mesmo assim"; }
   }
-  $("hGo").addEventListener("click", () => {
-    if (!sessao && (treinosDoDia(hoje()).length || PLAN[new Date().getDay()] === "mt")) openDraft(hoje()); else draft = null;
-    go("tabTreino");
+  // Um toque marca o treino previsto; sem previsão, abre a janela para escolher
+  $("hGo").addEventListener("click", async () => {
+    const s = hoje(), plan = PLAN[parse(s).getDay()];
+    if (treinosDoDia(s).length || !plan) { abrirMarcar(s); return; }
+    destravarSom();
+    const b = $("hGo"); b.disabled = true;
+    const r = await sb.from("treinos").insert({ user_id: user.id, data: s, tipo: plan });
+    if (r.error) toast("Não salvou: " + r.error.message);
+    else { toast(NOME[plan] + " marcado hoje."); await recarregarEComemorar(); }
+    b.disabled = false;
   });
+  $("hSeries").addEventListener("click", () => { draft = null; go("tabTreino"); });
   $("hPesar").addEventListener("click", () => { setEvoMode("peso"); go("tabEvo"); setTimeout(() => $("pKg").focus(), 50); });
 
   // ---------- TREINAR ----------
@@ -330,7 +453,7 @@
     e.preventDefault();
     draft.data = $("tData").value; draft.nota = $("tNota").value.trim();
     if (!draft.data) { toast("Escolha o dia do treino."); return; }
-    const btn = $("tSalvar"); btn.disabled = true;
+    const btn = $("tSalvar"); btn.disabled = true; destravarSom();
     try {
       const { data: row, error } = await sb.from("treinos")
         .upsert({ user_id: user.id, data: draft.data, tipo: draft.tipo, nota: draft.nota || null }, { onConflict: "user_id,data,tipo" })
@@ -348,12 +471,12 @@
       }));
       if (linhas.length) { const ins = await sb.from("series").insert(linhas); if (ins.error) throw ins.error; }
       const antes = { b: melhorReps("Barra pronada"), f: melhorReps("Flexão") };
-      await loadAll();
+      const ganhou = await recarregarEComemorar();
       const dep = { b: melhorReps("Barra pronada"), f: melhorReps("Flexão") };
       let msg = NOME[draft.tipo] + " salvo em " + fmtD(draft.data) + ".";
       if (dep.b && (!antes.b || dep.b.v > antes.b.v)) msg = "Recorde de barras: " + dep.b.v + "! 🔥";
       else if (dep.f && (!antes.f || dep.f.v > antes.f.v)) msg = "Recorde de flexões: " + dep.f.v + "! 🔥";
-      toast(msg);
+      if (!ganhou) toast(msg);
       calSel = draft.data; draft = null; go("tabHome");
     } catch (err) {
       toast("Não salvou: " + ((err && err.message) || "tente de novo"));
@@ -460,11 +583,12 @@
     const data = $("pData").value, kg = num($("pKg").value);
     if (!data || kg == null || kg < 30 || kg > 300) { toast("Informe o dia e um peso entre 30 e 300 kg."); return; }
     const ant = pesos.filter((p) => p.data < data).pop();
+    destravarSom();
     const r = await sb.from("pesagens").upsert({ user_id: user.id, data, kg: Math.round(kg * 10) / 10 }, { onConflict: "user_id,data" });
     if (r.error) { toast("Não salvou: " + r.error.message); return; }
     $("pKg").value = "";
     toast("Pesagem salva." + (ant ? " " + (kg < ant.kg ? "−" : "+") + fmtKg(Math.abs(kg - ant.kg)) + " kg desde " + fmtD(ant.data) + "." : ""));
-    loadAll();
+    await recarregarEComemorar();
   });
 
   function renderExEvo() {
@@ -767,7 +891,7 @@
     const feitos = [];
     sessao.exs.forEach((ex, oi) => { let k = 0; ex.sets.forEach((s) => { if (!s.feito) return; k++; feitos.push({ ex, oi, s, k }); }); });
     if (!feitos.length) { toast("Marque pelo menos uma série com ✓ antes de finalizar."); return; }
-    const b = $("sFinalizar"); b.disabled = true;
+    const b = $("sFinalizar"); b.disabled = true; destravarSom();
     try {
       const dur = Math.round((Date.now() - sessao.inicio) / 1000);
       const notaBase = [sessao.nome !== "Treino livre" ? sessao.nome : "", sessao.nota].filter(Boolean).join(" — ");
@@ -793,12 +917,12 @@
       const ins = await sb.from("series").insert(linhas); if (ins.error) throw ins.error;
       const antes = { b: melhorReps("Barra pronada"), f: melhorReps("Flexão") };
       sessao = null; store.set(null); pararDescanso();
-      await loadAll();
+      const ganhou = await recarregarEComemorar();
       const dep = { b: melhorReps("Barra pronada"), f: melhorReps("Flexão") };
       let msg = "Treino salvo: " + feitos.length + " séries em " + fmtT(dur) + ".";
       if (dep.b && (!antes.b || dep.b.v > antes.b.v)) msg = "Recorde de barras: " + dep.b.v + "! 🔥 Treino salvo.";
       else if (dep.f && (!antes.f || dep.f.v > antes.f.v)) msg = "Recorde de flexões: " + dep.f.v + "! 🔥 Treino salvo.";
-      toast(msg); go("tabHome");
+      if (!ganhou) toast(msg); go("tabHome");
     } catch (err) { toast("Não salvou: " + ((err && err.message) || "tente de novo") + ". Seu treino continua aqui."); }
     b.disabled = false;
   });
@@ -915,7 +1039,7 @@
     if (!mk || !mk.tipo) return;
     const s = mk.data, tipo = mk.tipo;
     const nota = [tipo === "mu" ? mk.grupo : null, $("mkNota").value.trim()].filter(Boolean).join(" — ") || null;
-    const b = $("mkSalvar"); b.disabled = true;
+    const b = $("mkSalvar"); b.disabled = true; destravarSom();
     const ex = treinosDoDia(s).find((t) => t.tipo === tipo);
     const r = ex
       ? await sb.from("treinos").update({ nota: [ex.nota, nota].filter(Boolean).join(" · ") || null }).eq("id", ex.id)
@@ -924,7 +1048,7 @@
     if (r.error) { toast("Não salvou: " + r.error.message); return; }
     fecharMarcar();
     toast("Treino marcado em " + fmtD(s) + ": " + NOME[tipo] + (nota ? " (" + nota + ")" : "") + ".");
-    loadAll();
+    await recarregarEComemorar();
   });
 
   document.addEventListener("visibilitychange", () => { if (!document.hidden && user) loadAll(); });

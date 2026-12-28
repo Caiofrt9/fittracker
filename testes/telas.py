@@ -1,0 +1,74 @@
+# Testa o app no Chrome com banco falso e tira prints (390x844).
+# uv run --no-project --with playwright python testes/telas.py PASTA_DOS_PRINTS [parte 1, 2 ou 3; sem parte roda tudo]
+import sys, json, pathlib, datetime as dt
+from playwright.sync_api import sync_playwright
+RAIZ = pathlib.Path(__file__).resolve().parent.parent; SAIDA = pathlib.Path(sys.argv[1]); SAIDA.mkdir(parents=True, exist_ok=True)
+PARTE = sys.argv[2] if len(sys.argv) > 2 else ""
+MIME = {".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".png": "image/png", ".webmanifest": "application/json"}
+PLAN = {0: "mt", 2: "mt", 4: "mt", 1: "mu", 3: "mu", 5: "mu"}  # weekday() do Python: 0 = segunda
+
+def historico(ate):
+    b = {"treinos": [{"id": "v1", "data": "2026-11-02", "tipo": "mu", "nota": "treino leve"}], "pesagens": [{"id": "p1", "data": "2026-11-01", "kg": 114.5}], "config": [{"user_id": "u", "meta_kg": 80}], "rotinas": [], "series": []}
+    d, n = dt.date(2026, 12, 28), 0
+    while d < ate:
+        if d.weekday() in PLAN and d != dt.date(2027, 1, 6):
+            t = PLAN[d.weekday()]; b["treinos"].append({"id": f"h{n}", "data": str(d), "tipo": t, "nota": "bom" if n % 2 else None, "duracao_seg": 2400})
+            if t == "mu":
+                for k, (ex, r) in enumerate([("Barra pronada", 4 + n // 4), ("Flexão", 12 + n // 3), ("Rosca direta", 10)]):
+                    for s in range(4): b["series"].append({"id": f"s{n}{k}{s}", "treino_id": f"h{n}", "exercicio": ex, "ordem": k, "serie": s + 1, "reps": r, "segundos": None, "carga_kg": None, "tipo_serie": "N"})
+            n += 1
+        d += dt.timedelta(1)
+    b["pesagens"].append({"id": "p2", "data": "2027-01-03", "kg": 112.8})
+    return b
+
+with sync_playwright() as p:
+    nav = p.chromium.launch(channel="chrome"); erros = []
+    def abrir(quando, banco=None, largura=390, calmo=False):
+        c = nav.new_context(viewport={"width": largura, "height": 844}, device_scale_factor=2, service_workers="block", timezone_id="America/Sao_Paulo", locale="pt-BR", reduced_motion="reduce" if calmo else "no-preference")
+        def rota(r):
+            u = r.request.url
+            if "supabase.min.js" in u: return r.fulfill(body=(RAIZ / "testes/banco-falso.js").read_text("utf-8"), content_type="text/javascript")
+            if u.startswith("http://app.test/"):
+                f = RAIZ / "app" / (u.split("app.test/")[1].split("?")[0] or "index.html")
+                return r.fulfill(body=f.read_bytes(), content_type=MIME[f.suffix] + ("; charset=utf-8" if f.suffix != ".png" else "")) if f.exists() else r.fulfill(status=404)
+            return r.continue_() if "fonts.g" in u else r.abort()
+        c.route("**/*", rota); g = c.new_page(); g.set_default_timeout(5000)
+        g.on("pageerror", lambda e: erros.append(str(e))); g.on("console", lambda m: erros.append(m.text) if m.type == "error" else None)
+        g.clock.install(time=dt.datetime.fromisoformat(quando + "T18:00:00-03:00"))
+        if banco: g.add_init_script("window.BANCO=" + json.dumps(banco))
+        g.goto("http://app.test/"); g.wait_for_selector("#vApp:not([hidden])"); g.clock.run_for(300); return g
+    def print_(g, nome, inteira=True): g.clock.run_for(3500) if nome.startswith("fest") else None; g.wait_for_timeout(400); g.screenshot(path=SAIDA / (nome + ".png"), full_page=inteira)
+    def cabe(g, onde): assert g.evaluate("document.documentElement.scrollWidth<=innerWidth"), "transbordou: " + onde
+    txt = lambda g, s: g.inner_text(s)
+
+    if PARTE in ("", "1"):
+        # 1. dia zero: tudo zerado, um toque marca e comemora
+        g = abrir("2026-12-28"); assert txt(g, "#jNivel") == "1" and "0 dias" in txt(g, "#jSeq"); print_(g, "1-inicio-zerado")
+        g.click("#hGo"); g.wait_for_selector("#fest:not([hidden])"); g.clock.run_for(3500); assert txt(g, "#fXp") == "+90 pontos", txt(g, "#fXp"); print_(g, "fest-1", False)
+        g.click("#fOk"); assert g.is_hidden("#fest") and "1 dia" in txt(g, "#jSeq") and "feito" in txt(g, "#hHoje")
+        # apagar devolve os pontos
+        g.click("#hGo"); g.click("#mkFeitos [data-del]"); g.click("#mkFeitos [data-del]"); g.wait_for_function("BANCO.treinos.length===0"); g.wait_for_timeout(200); g.click("#mkFechar"); assert "0 dias" in txt(g, "#jSeq"); assert g.is_hidden("#fest")
+        # falha de rede: não comemora
+        g.evaluate("window.FALHAR=1"); g.click("#hGo"); g.wait_for_timeout(300); assert g.is_hidden("#fest") and "Não salvou" in txt(g, "#toast")
+        # marcar pela janela, com nota: missão de nota
+        g.evaluate("window.FALHAR=0"); g.click("#fab"); g.click("#fmMarcar"); g.fill("#mkNota", "suei muito"); g.click("#mkSalvar"); g.wait_for_selector("#fest:not([hidden])"); g.clock.run_for(3500); g.click("#fOk")
+        # pesagem
+        g.click("#hPesar"); g.fill("#pKg", "113,8"); g.click("#fPeso .go"); g.wait_for_selector("#fest:not([hidden])"); assert "Pesagem da semana" in txt(g, "#fItens"); g.keyboard.press("Escape"); assert g.is_hidden("#fest")
+
+    if PARTE in ("", "2"):
+        # 2. treino ao vivo completo no meio do jogo
+        g = abrir("2027-01-14", historico(dt.date(2027, 1, 14))); cabe(g, "início"); print_(g, "2-inicio-em-jogo"); xp0 = txt(g, "#gXp") if g.is_visible("#gXp") else None
+        assert g.locator("#hWeek .faltou").count() == 0
+        g.click("#jCard"); cabe(g, "jornada"); print_(g, "3-jornada")
+        g.click("#tabs [data-tab=tabTreino]"); g.click("#hubVazio"); g.fill("#sNovo", "Barra pronada"); g.click("#sNovoGo")
+        g.locator("#sExs .sx:not(.h) input").nth(1).fill("30"); g.click("#sExs .ck"); g.click("#sFinalizar"); g.wait_for_selector("#fest:not([hidden])"); assert "Recorde: Barra pronada" in txt(g, "#fItens"); print_(g, "fest-2", False); g.click("#fOk"); assert g.is_visible("#tabHome")
+        # registro rápido (edição): sem ganho não comemora
+        g.click("#tabs [data-tab=tabCal]"); g.click("#cDia [data-ed]"); g.click("#tSalvar"); g.wait_for_timeout(400); assert g.is_hidden("#fest") and g.is_visible("#tabHome")
+        # som desligado fica salvo
+        g.click("#fab"); g.click("#fmAjustes"); assert g.is_checked("#ajSom"); g.uncheck("#ajSom"); assert g.evaluate("localStorage.ft_som") == "0"; print_(g, "4-ajustes")
+    if PARTE in ("", "3"):
+        # semana com escudo usado
+        g = abrir("2027-01-07", historico(dt.date(2027, 1, 7))); assert g.locator("#hWeek .coberto").count() == 1, "escudo não apareceu"
+        # domingo, tela estreita, animação reduzida
+        g = abrir("2027-01-17", historico(dt.date(2027, 1, 17)), 320, True); assert txt(g, "#hHoje") == "Descanso"; cabe(g, "320 início"); print_(g, "5-domingo-320"); g.click("#jCard"); cabe(g, "320 jornada")
+    print("erros de console:", erros); assert not erros; print("OK")

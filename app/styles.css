@@ -348,3 +348,70 @@ main{padding-bottom:calc(120px + env(safe-area-inset-bottom,0px))}
 .sess-top{background:var(--surface);border:1px solid var(--line)}
 .sess-top .big-time{color:var(--blue)}
 .link.danger,.danger{color:var(--red)}
+
+/* =====================================================================
+   JOGO — nível, missões, desafio, chefe, conquistas e comemoração
+   ===================================================================== */
+.good{color:var(--good)}
+.bar{height:10px;border-radius:99px;background:#262626;overflow:hidden;position:relative}
+.nivel{flex-direction:row;align-items:center;gap:16px;text-align:left;width:100%;color:var(--ink);background:linear-gradient(120deg,#1a2410,#121212 60%)}
+.anel{--p:0%;flex:none;width:88px;height:88px;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  background:radial-gradient(closest-side,#121212 82%,transparent 83%),conic-gradient(var(--blue) var(--p),#2c2c2c 0);filter:drop-shadow(0 0 10px rgba(163,230,53,.25))}
+.anel b{font-family:var(--display);font-weight:800;font-size:2rem;line-height:1}
+.anel small{color:var(--muted);font-size:.7rem;font-weight:600}
+.nivel-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.nivel-txt strong{font-family:var(--display);font-size:1.25rem;font-weight:800;line-height:1.1}
+.selos{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.selo{border:1px solid var(--line);background:#0a0a0a;border-radius:99px;padding:3px 10px;font-size:.82rem;font-weight:700;white-space:nowrap}
+.selo.zero{opacity:.55} .selo.ac{background:var(--blue);border-color:var(--blue);color:var(--on-blue)}
+.seta{font-style:normal;font-size:1.6rem;color:var(--muted)}
+
+.marcar{width:100%;padding:17px 18px;font-size:1.1rem;display:flex;justify-content:center;align-items:center;gap:10px}
+.marcar span{font-size:.85rem;background:rgba(0,0,0,.14);border-radius:99px;padding:3px 10px}
+.marcar.feito{background:var(--blue-soft);color:var(--blue);box-shadow:none}
+@media (prefers-reduced-motion:no-preference){.marcar{transition:transform .12s}.marcar:active{transform:scale(.96)}}
+
+.missoes{display:flex;flex-direction:column;gap:8px}
+.missao{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;text-align:left;border:1px solid var(--line);background:#0a0a0a;border-radius:var(--r-sm);padding:12px;color:var(--ink);font-weight:600;min-height:48px}
+.missao>b{color:var(--blue)}
+.mi-ck{width:24px;height:24px;border-radius:50%;border:2px solid #4a4e47;display:grid;place-items:center;font-size:.85rem;font-weight:800}
+.missao.ok{background:var(--blue-soft);border-color:transparent;cursor:default}
+.missao.ok .mi-ck{background:var(--blue);border-color:var(--blue);color:var(--on-blue)}
+.desafio{border-top:1px solid var(--line);padding-top:12px;display:flex;flex-direction:column;gap:8px}
+.wd.coberto i{border:1px dashed var(--ink);height:56px}
+
+.chefe-l{display:flex;align-items:center;gap:14px}
+.chefe-ic{font-size:2.6rem;line-height:1;width:64px;height:64px;border-radius:18px;background:var(--red-soft);display:grid;place-items:center;flex:none}
+.chefe .bar i{background:linear-gradient(90deg,#8f1f2b,var(--red));box-shadow:none}
+.chefe.morto .chefe-ic{background:var(--blue-soft);filter:grayscale(1)}
+
+.trilha{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.trilha li{border:1px solid var(--line);border-radius:var(--r-sm);padding:10px;display:flex;flex-direction:column;color:var(--muted);font-size:.9rem;min-width:0}
+.trilha li.ok{color:var(--ink);background:var(--blue-soft)} .trilha li.atual{border-color:var(--blue)}
+.medalhas{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.medalha{border:1px solid var(--line);border-radius:18px;padding:12px;display:flex;flex-direction:column;gap:2px;background:#0a0a0a;min-width:0}
+.med-ic{font-size:1.8rem;line-height:1.2}
+.medalha:not(.ok) .med-ic{filter:grayscale(1);opacity:.35} .medalha:not(.ok) b{color:var(--muted)}
+.medalha.ok{border-color:var(--blue);background:var(--blue-soft)}
+.regras h2{color:var(--ink)} .regras b{color:var(--ink)}
+.liga{flex-direction:row;align-items:center;justify-content:space-between;gap:12px}
+.liga>span{display:flex;flex-direction:column}
+.card .liga input{width:26px;height:26px;padding:0;accent-color:var(--blue);flex:none}
+
+.fest{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.98);overflow-y:auto;display:flex;padding:calc(24px + env(safe-area-inset-top,0px)) 20px calc(24px + env(safe-area-inset-bottom,0px))}
+.fest-in{position:relative;margin:auto;width:100%;max-width:400px;display:flex;flex-direction:column;gap:16px;text-align:center}
+.fest-topo{display:flex;flex-direction:column;align-items:center;gap:2px;font-weight:600}
+.fest-topo strong{font-family:var(--display);font-weight:800;font-size:2.6rem;line-height:1.1}
+.fest-xp{font-family:var(--display);font-weight:800;font-size:2.3rem;color:var(--blue);text-shadow:0 0 28px rgba(163,230,53,.5)}
+.fest-itens{list-style:none;margin:0;padding:4px 16px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);text-align:left}
+.fest-itens li{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.fest-itens li:last-child{border:0} .fest-itens b{color:var(--blue)}
+.fest-nivel{display:flex;flex-direction:column;gap:8px}
+.fest-novas{display:grid;gap:8px} .fest-novas:empty{display:none}
+.confete{position:fixed;inset:0;overflow:hidden;pointer-events:none}
+.confete i{position:absolute;top:-16px;width:8px;height:14px;border-radius:2px;opacity:0}
+@media (prefers-reduced-motion:no-preference){
+  .confete i{animation:cai 2s ease-in both} @keyframes cai{0%{opacity:1;transform:none}80%{opacity:1}100%{opacity:0;transform:translateY(105vh) rotate(620deg)}}
+  .fest-topo{animation:pula .45s cubic-bezier(.2,1.6,.4,1) both} @keyframes pula{from{transform:scale(.5);opacity:0}}
+  .fest-itens li{animation:fmUp .3s ease-out both;animation-delay:calc(var(--i)*70ms + .2s)}
+}

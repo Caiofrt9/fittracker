@@ -13,6 +13,12 @@ App pessoal do Caio no iPhone pra registrar treinos (muay thai e musculação em
 - Supabase: projeto **"Fit Tracker"**, id `zcfqmanozkcnoogomvtc`. Tabelas usadas: `config` (meta de peso), `pesagens`, `treinos`, `series` e `rotinas`. A pasta `supabase/` guarda o SQL.
 - `widget/`: widget à parte, só mexer se ele pedir.
 
+## Jogo (pontos, níveis, sequência, missões, desafio, chefe, conquistas)
+- As regras ficam em `app/jogo.js`, sem tela e sem banco: tudo é **calculado** a partir de `treinos`, `series` e `pesagens`. Não gravar pontos no banco.
+- `jogoInicio` em `app/config.js` é o dia zero. Treinos anteriores só servem de base para recordes.
+- Peso nunca vale pontos pelo número, só pelo registro (1 por semana).
+- Ao mudar regras: `node --test testes/`.
+
 ## Visual
 Mesmo estilo do MoneyTracker (app irmão), mas em **preto e azul**: fontes Bricolage Grotesque e Figtree, cartões arredondados, cartão de destaque escuro e modo escuro automático. Azul é musculação e a cor do app, dourado é muay thai, vermelho é dia sem treino.
 
