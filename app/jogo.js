@@ -3,8 +3,15 @@
 // Assim, editar ou apagar um treino corrige os pontos sozinho.
 (function (raiz) {
   "use strict";
-  const XP = { treino: { mt: 50, mu: 50, ou: 30 }, plano: 20, serie: 3, tetoSeries: 60, recorde: 40, tetoRecordes: 3, pesagem: 15, corda: 20, corrida: 30, missao: 20, bau: 30, desafio: 150, chefe: 300 };
+  const XP = { treino: { mt: 50, mu: 50, ou: 30 }, plano: 20, serie: 3, tetoSeries: 60, recorde: 40, tetoRecordes: 3, pesagem: 15, corda: 20, corrida: 30, objetivo: 100, missao: 20, bau: 30, desafio: 150, chefe: 300 };
   const MAX_ESCUDOS = 2;
+  // Objetivos de força: numa série só, sem parar. O Caio confirma no app (as séries anotadas repetem o alvo da rotina e não provam isso).
+  // depois = só libera quando o anterior estiver feito.
+  const OBJETIVOS = [
+    { id: "barra5", nome: "5 barras seguidas", ex: "barra", n: 5 },
+    { id: "barra10", nome: "10 barras seguidas", ex: "barra", n: 10, depois: "barra5" },
+    { id: "flexao10", nome: "10 flexões seguidas", ex: "flexao", n: 10 }
+  ];
   const TITULOS = [[1, "Iniciante"], [3, "Aprendiz"], [5, "Guerreiro"], [8, "Casca-grossa"], [12, "Lutador"], [16, "Veterano"], [20, "Mestre"], [25, "Campeão"], [30, "Lenda"]];
   // Chefes do mês (janeiro a dezembro): cada um é um motivo real para faltar ao treino.
   // Imagem em chefes/<id>.webp. fraco = o que tira vida em dobro. falas = início, furioso (metade da vida) e derrotado.
@@ -112,15 +119,16 @@
     ["r1", "Mais forte que ontem", "1º recorde", "📈", (a) => a.recordes, 1], ["r10", "Quebra-recordes", "10 recordes", "🏆", (a) => a.recordes, 10],
     ["x100", "Cem séries", "100 séries", "🧱", (a) => a.series, 100], ["x1000", "Mil séries", "1.000 séries", "🏔️", (a) => a.series, 1000],
     ["p4", "De olho na meta", "Pesagem em 4 semanas", "⚖️", (a) => a.semanasPeso, 4], ["c1", "Caça-chefes", "Derrote um chefe do mês", "👑", (a) => a.chefes, 1],
-    ["k1", "Primeira corrida", "Marque a 1ª corrida", "🏃", (a) => a.corridas, 1], ["k5", "Os primeiros 5 km", "Corra 5 km de uma vez", "🏅", (a) => a.km, 5], ["j10", "Pés leves", "Pule corda em 10 dias", "🪢", (a) => a.cordas, 10]
+    ["k1", "Primeira corrida", "Marque a 1ª corrida", "🏃", (a) => a.corridas, 1], ["k5", "Os primeiros 5 km", "Corra 5 km de uma vez", "🏅", (a) => a.km, 5], ["j10", "Pés leves", "Pule corda em 10 dias", "🪢", (a) => a.cordas, 10],
+    ["b5", "Saiu do chão", "5 barras seguidas", "🦍", (a) => a.barra, 5], ["b10", "Dono da barra", "10 barras seguidas", "🦅", (a) => a.barra, 10], ["f10", "Dez sem parar", "10 flexões seguidas", "✊", (a) => a.flexao, 10]
   ];
 
   // ---------- cálculo completo ----------
-  function calcular({ treinos, pesos, cardios = [], hoje, inicio, plan }) {
+  function calcular({ treinos, pesos, cardios = [], objetivos = [], hoje, inicio, plan }) {
     const porDia = {}; treinos.forEach((t) => (porDia[t.data] = porDia[t.data] || []).push(t));
     const pesoDias = new Set(pesos.map((p) => p.data));
     const extrato = []; // { chave, data, nome, xp }
-    const ac = { treinos: 0, mt: 0, series: 0, recordes: 0, melhorSeq: 0, semanasPerfeitas: 0, semanasPeso: 0, chefes: 0, cordas: 0, corridas: 0, km: 0 };
+    const ac = { treinos: 0, mt: 0, series: 0, recordes: 0, melhorSeq: 0, semanasPerfeitas: 0, semanasPeso: 0, chefes: 0, cordas: 0, corridas: 0, km: 0, barra: 0, flexao: 0 };
     let xp = 0, seq = 0, escudos = 1, semana = null, mes = null, missoes = [], hojeMult = 1;
     const congelados = [], semanas = {};
     const dar = (chave, data, nome, v) => { extrato.push({ chave, data, nome, xp: v }); xp += v; mes.dano += FRACO[mes.fraco][1](chave) ? v * 2 : v; };
@@ -174,6 +182,12 @@
         if (c.tipo === "corda") ac.cordas++; else { ac.corridas++; ac.km = Math.max(ac.km, c.km || 0); }
       });
 
+      // objetivos de força confirmados neste dia
+      objetivos.filter((o) => o.data === s).forEach((o) => {
+        const m = OBJETIVOS.find((x) => x.id === o.objetivo); if (!m) return;
+        dar("objetivo:" + m.id, s, "Objetivo: " + m.nome, XP.objetivo); ac[m.ex] = Math.max(ac[m.ex], m.n);
+      });
+
       // pesagem: uma vez por semana, valendo pelo registro e nunca pelo número
       if (pesoDias.has(s) && !semana.pesou) { semana.pesou = true; ac.semanasPeso++; dar("peso:" + dom, s, "Pesagem da semana", XP.pesagem); }
 
@@ -215,6 +229,6 @@
   // Pontos garantidos ao marcar o treino previsto com um toque
   const valorTreino = (tipo, noPlano, mult) => { const b = XP.treino[tipo] + (noPlano ? XP.plano : 0); return b + Math.round(b * (mult - 1)); };
 
-  const Jogo = { calcular, ganhos, nivelDe, multDe, missoesDoDia, chefeDe, desafioDe, valorTreino, TITULOS, CHEFES, XP };
+  const Jogo = { calcular, ganhos, nivelDe, multDe, missoesDoDia, chefeDe, desafioDe, valorTreino, TITULOS, CHEFES, OBJETIVOS, XP };
   if (typeof module !== "undefined") module.exports = Jogo; else raiz.Jogo = Jogo;
 })(typeof window !== "undefined" ? window : globalThis);

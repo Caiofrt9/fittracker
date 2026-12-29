@@ -1,8 +1,8 @@
 // Supabase de mentira para testes e demonstração: guarda tudo na memória.
 (function () {
   const banco = window.BANCO || { treinos: [], pesagens: [], config: [{ user_id: "u", meta_kg: 80 }], rotinas: [], series: [] };
-  banco.cardios = banco.cardios || []; window.BANCO = banco; let id = 1;
-  const chave = { treinos: ["data", "tipo"], pesagens: ["data"], cardios: ["data", "tipo"], config: ["user_id"] };
+  banco.cardios = banco.cardios || []; banco.objetivos = banco.objetivos || []; window.BANCO = banco; let id = 1;
+  const chave = { treinos: ["data", "tipo"], pesagens: ["data"], cardios: ["data", "tipo"], objetivos: ["objetivo"], config: ["user_id"] };
   function Q(tab) {
     let op = "select", corpo = null, filtros = [], um = false;
     const q = {

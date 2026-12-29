@@ -405,6 +405,13 @@ main{padding-bottom:calc(120px + env(safe-area-inset-bottom,0px))}
 .carta.agora{border-color:var(--red)} .carta.ok{border-color:var(--blue)} .carta.agora img,.carta.ok img{filter:none} .carta.agora b,.carta.ok b{color:var(--ink)}
 .peso-l{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap} .peso-l b{font-family:var(--display);font-weight:800;font-size:1.8rem;line-height:1.1}
 
+/* objetivos de força */
+.objs{display:flex;flex-direction:column;gap:10px}
+.objs button{background:#0a0a0a;border:1.5px solid var(--line);border-radius:18px;padding:12px 14px;display:flex;align-items:center;gap:12px;text-align:left;color:inherit}
+.objs span{display:flex;flex-direction:column;gap:2px} .objs small{color:var(--muted)}
+.objs i{flex:none;width:30px;height:30px;border-radius:50%;border:2px solid #444;display:grid;place-items:center;font-style:normal;font-weight:800;font-size:.85rem}
+.objs button:disabled{opacity:.55} .objs button:disabled i{border-color:transparent}
+.objs .ok{border-color:var(--blue)} .objs .ok i{background:var(--blue);border-color:var(--blue);color:var(--on-blue)} .objs .ok small{color:var(--blue)}
 /* cardio */
 .kbts{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .kbts button{background:#0a0a0a;border:1.5px solid var(--line);border-radius:18px;padding:14px 12px;display:flex;flex-direction:column;gap:2px;text-align:left;font-weight:700;color:inherit}

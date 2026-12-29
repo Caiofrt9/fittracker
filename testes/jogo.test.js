@@ -90,3 +90,8 @@ test("cardio: vale pontos, não soma nem quebra a sequência, e 5 km dá conquis
   assert.equal(j.seq, a.seq); assert.equal(soma(j, "cardio:"), 50); assert.equal(j.xp - a.xp, 50); assert.ok(j.conquistas.find((c) => c.id === "k5").ok); assert.equal(j.conquistas.find((c) => c.id === "k1").v, 1);
   assert.equal(J.calcular({ treinos: [], pesos: [], cardios: k, hoje: dia(3), inicio, plan: PLAN }).seq, 0);
 });
+test("objetivos: 100 pontos cada, conquista, e não mexem na sequência", () => {
+  const base = seguidos([1, 2]), o = [{ objetivo: "barra5", data: dia(2) }, { objetivo: "flexao10", data: dia(2) }, { objetivo: "xx", data: dia(2) }];
+  const a = calc(base, dia(2)), j = J.calcular({ treinos: base, pesos: [], objetivos: o, hoje: dia(2), inicio, plan: PLAN }), ok = (id) => j.conquistas.find((c) => c.id === id).ok;
+  assert.equal(j.xp - a.xp, 200); assert.equal(j.seq, a.seq); assert.ok(ok("b5") && ok("f10") && !ok("b10"));
+});

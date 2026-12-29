@@ -130,6 +130,13 @@ with sync_playwright() as p:
         # dia de muay thai: marcar o treino completa o cardio; telas vazia e estreita
         g = abrir("2026-12-28", None, 320); cabe(g, "cardio 320"); assert "já vale" in txt(g, "#kMsg") and "nenhuma" in txt(g, "#kKm"); g.click("#hGo"); g.wait_for_selector("#fest:not([hidden])"); g.click("#fOk"); assert "Feito com o muay thai" in txt(g, "#kMsg"); g.click("#kBts button"); cabe(g, "janela 320")
         g = abrir("2026-12-29", {**historico(dt.date(2026, 12, 28)), "cardios": [{"id": "k", "data": "2026-12-28", "tipo": "corrida", "minutos": 20, "km": 1.5}, {"id": "j", "data": "2026-12-29", "tipo": "corda", "minutos": 10, "km": None}]}); print_(g, "17-cardio-inicio"); g.locator(".cardio").screenshot(path=SAIDA / "18-cartao.png", style="nav,#tabs,#fab{visibility:hidden}")
+        # objetivos de força: confirma tocando, 10 barras só depois das 5
+        for larg in (320, 390):
+            g = abrir("2027-01-14", historico(dt.date(2027, 1, 14)), larg); b = lambda n: g.locator("#oLista button").nth(n); cabe(g, "objetivos"); assert txt(g, "#oN") == "0 de 3" and b(1).is_disabled() and b(2).is_enabled()
+            g.locator("#oLista").scroll_into_view_if_needed(); print_(g, f"30-objetivos-{larg}", False); b(0).click(); print_(g, f"31-objetivo-confirma-{larg}", False); g.click("#mnB .sair"); assert g.evaluate("BANCO.objetivos.length") == 0
+            g.evaluate("window.FALHAR='upsert objetivos'"); b(0).click(); g.click("#mnB .sim"); g.wait_for_timeout(200); assert "Não salvou" in txt(g, "#toast") and txt(g, "#oN") == "0 de 3"; g.evaluate("window.FALHAR=0")
+            b(0).click(); g.click("#mnB .sim"); g.wait_for_selector("#fest:not([hidden])"); g.clock.run_for(3500); assert txt(g, "#fXp") == "+100 pontos" and "Saiu do chão" in txt(g, "#fNovas"); print_(g, f"fest-objetivo-{larg}", False); g.click("#fOk"); assert txt(g, "#oN") == "1 de 3" and b(1).is_enabled(); print_(g, f"32-objetivo-feito-{larg}", False)
+            b(1).click(); g.click("#mnB .sim"); g.wait_for_selector("#fest:not([hidden])"); g.click("#fOk"); assert txt(g, "#oN") == "2 de 3"; b(0).click(); g.click("#mnB .danger"); g.wait_for_function("BANCO.objetivos.length===0"); g.wait_for_timeout(200); assert txt(g, "#oN") == "0 de 3" and b(1).is_disabled()
     if PARTE in ("", "6"):
         # criar rotina, escolher exercícios e treino ao vivo nas telas cheias
         for larg in (390, 320):

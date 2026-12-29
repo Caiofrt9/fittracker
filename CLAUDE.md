@@ -10,13 +10,14 @@ App pessoal do Caio no iPhone pra registrar treinos (muay thai e musculação em
 - Site estático, sem build. O Netlify publica a pasta `app/` (ver `netlify.toml`) a cada push na `main`.
 - `app/index.html`, `app/styles.css`, `app/app.js`, `app/config.js` (URL e chave anon do Supabase), `app/sw.js` (service worker) e `app/manifest.webmanifest`.
 - **Ao mudar qualquer arquivo do app, aumentar a versão `CACHE` em `app/sw.js`** (ex.: `fittracker-v7` → `v8`). O app abre direto do que está guardado no aparelho: sem aumentar a versão, a mudança nunca chega ao iPhone.
-- Supabase: projeto **"Fit Tracker"**, id `zcfqmanozkcnoogomvtc`. Tabelas usadas: `config` (meta de peso), `pesagens`, `treinos`, `series`, `rotinas` e `cardios` (corda e corrida, à parte dos treinos). A pasta `supabase/` guarda o SQL.
+- Supabase: projeto **"Fit Tracker"**, id `zcfqmanozkcnoogomvtc`. Tabelas usadas: `config` (meta de peso), `pesagens`, `treinos`, `series`, `rotinas`, `cardios` (corda e corrida, à parte dos treinos) e `objetivos` (objetivos de força confirmados). A pasta `supabase/` guarda o SQL.
 - `widget/`: widget à parte, só mexer se ele pedir.
 
 ## Jogo (pontos, níveis, sequência, missões, desafio, chefe, conquistas)
 - As regras ficam em `app/jogo.js`, sem tela e sem banco: tudo é **calculado** a partir de `treinos`, `series` e `pesagens`. Não gravar pontos no banco.
 - `jogoInicio` em `app/config.js` é o dia zero. Treinos anteriores só servem de base para recordes.
 - Cardio (`cardios`): vale pontos, mas não soma nem quebra a sequência. O muay thai já conta como cardio. Meta: correr 5 km de uma vez.
+- Objetivos de força: `OBJETIVOS` em `app/jogo.js` (5 barras seguidas, depois 10; 10 flexões seguidas). O Caio confirma tocando: a série anotada repete o alvo da rotina, então não serve de prova. Objetivo novo precisa entrar também no `check` da tabela.
 - Peso nunca vale pontos pelo número, só pelo registro (1 por semana).
 - Chefes: `CHEFES` em `app/jogo.js` (um por mês, imagem `app/chefes/<id>.webp`, ponto fraco com dano em dobro, 3 falas). O dano em dobro nunca muda os pontos.
 - Ao mudar regras: `node --test testes/`.

@@ -27,7 +27,7 @@
 
   // ---------- estado ----------
   let sb = null, user = null;
-  let pesos = [], treinos = [], cardios = [], kd = null, metaKg = 80, temMeta = false;
+  let pesos = [], treinos = [], cardios = [], objetivos = [], kd = null, metaKg = 80, temMeta = false;
   let calView = new Date(); calView.setDate(1);
   let calSel = hoje();
   let draft = null, mk = null;
@@ -142,27 +142,28 @@
   // ---------- dados ----------
   // Cópia dos últimos dados no aparelho: a tela abre na hora, enquanto os atuais chegam
   function abrirGuardado() {
-    try { const g = JSON.parse(localStorage.getItem("ft_dados") || "null"); if (!g || g.uid !== user.id) return; ({ pesos, treinos, rotinas, metaKg } = g); cardios = g.cardios || []; renderAll(); } catch (e) {}
+    try { const g = JSON.parse(localStorage.getItem("ft_dados") || "null"); if (!g || g.uid !== user.id) return; ({ pesos, treinos, rotinas, metaKg } = g); cardios = g.cardios || []; objetivos = g.objetivos || []; renderAll(); } catch (e) {}
   }
   async function loadAll(quieto) {
     $("topNote").textContent = "carregando…";
     try {
-      let [p, t, c, r, k] = await Promise.all([
+      let [p, t, c, r, k, o] = await Promise.all([
         sb.from("pesagens").select("id,data,kg").order("data"),
         sb.from("treinos").select("id,data,tipo,nota,duracao_seg,series(id,exercicio,ordem,serie,reps,segundos,carga_kg,tipo_serie)").order("data"),
         sb.from("config").select("meta_kg").maybeSingle(),
         sb.from("rotinas").select("id,nome,exercicios,ordem,criado_em").order("ordem").order("criado_em"),
-        sb.from("cardios").select("id,data,tipo,minutos,km").order("data")
+        sb.from("cardios").select("id,data,tipo,minutos,km").order("data"),
+        sb.from("objetivos").select("objetivo,data").order("data")
       ]);
-      if (r.error) throw r.error; if (k.error) throw k.error;
+      if (r.error) throw r.error; if (k.error) throw k.error; if (o.error) throw o.error;
       cardios = (k.data || []).map((x) => ({ ...x, km: x.km == null ? null : Number(x.km) }));
-      rotinas = r.data || [];
+      rotinas = r.data || []; objetivos = o.data || [];
       if (p.error) throw p.error; if (t.error) throw t.error;
       pesos = (p.data || []).map((r) => ({ ...r, kg: Number(r.kg) }));
       treinos = (t.data || []).map((r) => ({ ...r, series: (r.series || []).sort((a, b) => a.ordem - b.ordem || a.serie - b.serie) }));
       temMeta = !!c.data && !c.error; if (c.data && c.data.meta_kg != null) metaKg = Number(c.data.meta_kg);
       $("topNote").textContent = ""; carregou = true;
-      try { localStorage.setItem("ft_dados", JSON.stringify({ uid: user.id, pesos, treinos, cardios, rotinas, metaKg })); } catch (e) {}
+      try { localStorage.setItem("ft_dados", JSON.stringify({ uid: user.id, pesos, treinos, cardios, objetivos, rotinas, metaKg })); } catch (e) {}
     } catch (err) {
       $("topNote").textContent = "sem conexão";
       if (!quieto) toast("Não consegui carregar seus dados. Confira a internet.");
@@ -234,12 +235,12 @@
   $("fmPeso").addEventListener("click", () => { fabMenu(false); irPesar(); });
   $("fmAjustes").addEventListener("click", () => { fabMenu(false); go("tabAj"); });
 
-  function renderAll() { calcularJogo(); renderHome(); renderJogo(); renderCardio(); renderCal(); renderPeso(); renderExEvo(); renderHub(); $("mKg").value = fmtKg(metaKg); }
+  function renderAll() { calcularJogo(); renderHome(); renderJogo(); renderCardio(); renderObjetivos(); renderCal(); renderPeso(); renderExEvo(); renderHub(); $("mKg").value = fmtKg(metaKg); }
 
   // =====================================================================
   // JOGO: telas e comemoração (as contas ficam em jogo.js)
   // =====================================================================
-  function calcularJogo() { jogo = Jogo.calcular({ treinos, pesos, cardios, hoje: hoje(), inicio: cfg.jogoInicio || hoje(), plan: PLAN }); }
+  function calcularJogo() { jogo = Jogo.calcular({ treinos, pesos, cardios, objetivos, hoje: hoje(), inicio: cfg.jogoInicio || hoje(), plan: PLAN }); }
   function coberto(s) { return !!jogo && jogo.congelados.includes(s); }
   const plural = (n, um, varios) => n + " " + (n === 1 ? um : varios);
   const barra = (v, max) => '<div class="bar"><i style="width:' + Math.min(100, (v / max) * 100) + '%"></i></div>';
@@ -1234,6 +1235,28 @@
     if (r.error) { toast("Não apagou: " + r.error.message); return; }
     fecharCardio(); toast("Cardio apagado."); loadAll();
   });
+
+  // =====================================================================
+  // OBJETIVOS DE FORÇA (confirmados à mão; regras em Jogo.OBJETIVOS)
+  // =====================================================================
+  function renderObjetivos() {
+    const box = $("oLista"), feito = (id) => objetivos.find((o) => o.objetivo === id); box.textContent = "";
+    $("oN").textContent = Jogo.OBJETIVOS.filter((m) => feito(m.id)).length + " de " + Jogo.OBJETIVOS.length;
+    Jogo.OBJETIVOS.forEach((m) => {
+      const o = feito(m.id), preso = !o && m.depois && !feito(m.depois), b = document.createElement("button");
+      b.type = "button"; b.className = o ? "ok" : ""; b.disabled = !!preso;
+      b.innerHTML = '<i aria-hidden="true">' + (o ? "✓" : preso ? "🔒" : "") + "</i><span><b>" + m.nome + '</b><small class="num">' + (o ? "Feito em " + fmtD(o.data) : preso ? "Libera depois de " + Jogo.OBJETIVOS.find((x) => x.id === m.depois).nome : "+" + Jogo.XP.objetivo + " pontos") + "</small></span>";
+      b.onclick = () => o ? menu(m.nome, [["Desmarcar", () => mudarObjetivo(m, false), "danger"]]) : menu("Fez " + m.nome + ", sem parar?", [["Sim, consegui!", () => mudarObjetivo(m, true), "sim"]]);
+      box.appendChild(b);
+    });
+  }
+  async function mudarObjetivo(m, fez) {
+    destravarSom();
+    const t = sb.from("objetivos"), r = fez ? await t.upsert({ user_id: user.id, objetivo: m.id, data: hoje() }, { onConflict: "user_id,objetivo" })
+      : await t.delete().in("objetivo", Jogo.OBJETIVOS.filter((x) => x.id === m.id || x.depois === m.id).map((x) => x.id));
+    if (r.error) { toast("Não salvou: " + r.error.message); return; }
+    if (fez) await recarregarEComemorar(); else { toast("Objetivo desmarcado."); loadAll(); }
+  }
 
   document.addEventListener("visibilitychange", () => { if (!document.hidden && user) loadAll(); });
 })();
